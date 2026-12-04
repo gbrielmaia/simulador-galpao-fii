@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador — FII de desenvolvimento de galpão logístico</title>
+<meta name="description" content="Simulador do ano estabilizado de um FII de desenvolvimento de galpão logístico build-to-suit, com comparação FII × SPE. Valores ilustrativos.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Syne:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F4F3F1; --paper-2:#E4E0D9; --white:#FFFFFF;
+  --ink:#141310; --ink-deep:#0C0C0A; --ink-body:#45423D; --ink-soft:#6B6862; --ink-mute:#9A958D;
+  --rule:#CBC6BD; --rule-strong:#C3BDB4;
+  --sans:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --display:'Syne','Hanken Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink-body);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+header.top{background:var(--ink);color:var(--paper);padding:28px 20px 24px}
+.wrap{max-width:1240px;margin:0 auto}
+.eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-mute);margin:0 0 8px}
+h1{overflow-wrap:break-word;font-family:var(--display);font-weight:700;font-size:clamp(22px,4vw,32px);line-height:1.15;margin:0;color:var(--white)}
+.lead{color:#CBC6BD;margin:10px 0 0;max-width:760px;font-size:14px}
+main.wrap{display:grid;grid-template-columns:380px minmax(0,1fr);gap:24px;padding:24px 20px 60px;align-items:start}
+main.wrap>*{min-width:0}
+@media (max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr);padding:16px 12px 48px;gap:16px}}
+/* painel de premissas */
+aside.inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--white);border:1px solid var(--rule);border-radius:6px}
+@media (max-width:900px){aside.inputs{position:static;max-height:none}}
+.inputs-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--white);z-index:2}
+.inputs-head h2{font-family:var(--display);font-size:16px;margin:0;color:var(--ink)}
+.btns{display:flex;gap:6px}
+button{font:600 12px var(--sans);letter-spacing:.04em;border:1px solid var(--ink);background:var(--white);color:var(--ink);padding:7px 10px;border-radius:4px;cursor:pointer}
+button.dark{background:var(--ink);color:var(--paper)}
+button:active{transform:translateY(1px)}
+details{border-bottom:1px solid var(--rule)}
+details:last-child{border-bottom:0}
+summary{list-style:none;cursor:pointer;padding:12px 16px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);font-weight:700;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font-size:16px;line-height:1;color:var(--ink-mute)}
+details[open] summary::after{content:'–'}
+.fields{padding:0 16px 12px}
+.field{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--paper-2)}
+.field:first-child{border-top:0}
+.field label{font-size:13px;color:var(--ink-body);line-height:1.25}
+.field label small{display:block;color:var(--ink-mute);font-size:11px}
+.inp{display:flex;align-items:center;border:1px solid var(--rule-strong);border-radius:4px;background:var(--paper);overflow:hidden}
+.inp:focus-within{border-color:var(--ink)}
+.inp input{width:100%;min-width:0;border:0;background:transparent;font:500 14px var(--sans);color:var(--ink);padding:8px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.inp input:focus{outline:none}
+.inp span{font-size:11px;color:var(--ink-mute);padding-right:8px;white-space:nowrap}
+.field.changed .inp{border-color:var(--ink);background:var(--white)}
+.field.changed label{color:var(--ink);font-weight:600}
+/* resultados */
+section.card{background:var(--white);border:1px solid var(--rule);border-radius:6px;padding:18px 18px 16px;margin-bottom:16px}
+@media (max-width:900px){section.card{padding:14px 12px}}
+section.card h2{font-family:var(--display);font-weight:700;font-size:17px;color:var(--ink);margin:0 0 4px}
+section.card p.sub{margin:0 0 14px;color:var(--ink-soft);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-bottom:16px}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--white);padding:14px 14px 12px}
+.kpi .l{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-mute);line-height:1.3;min-height:2.6em}
+.kpi .v{font-family:var(--display);font-weight:700;font-size:clamp(20px,3vw,28px);color:var(--ink);margin-top:4px;white-space:nowrap}
+.kpi .d{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.kpi.hero{background:var(--ink)}
+.kpi.hero .v{color:var(--white)} .kpi.hero .l{color:#9A958D} .kpi.hero .d{color:#CBC6BD}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:190px}
+@media (max-width:640px){table{font-size:12.5px}th,td{padding:6px 5px}th:first-child,td:first-child{min-width:150px}}
+thead th{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute);font-weight:600;border-bottom:1.5px solid var(--ink);vertical-align:bottom}
+tbody td{border-bottom:1px solid var(--paper-2)}
+tr.tot td{font-weight:700;color:var(--ink);border-top:1px solid var(--rule-strong)}
+tr.hl td{background:var(--paper);font-weight:700;color:var(--ink);font-size:14.5px}
+tr.sub td{color:var(--ink-soft);font-size:12.5px}
+td.neg{color:var(--ink-body)}
+.note{font-size:12px;color:var(--ink-mute);margin:10px 0 0;line-height:1.5}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;border:1px solid var(--ink);color:var(--ink);font-weight:600;letter-spacing:.02em}
+.badge.neg{background:var(--ink);color:var(--white)}
+/* matriz */
+table.mx td,table.mx th{text-align:center;min-width:0;padding:6px 4px;font-size:12.5px}
+table.mx th:first-child,table.mx td:first-child{min-width:64px;text-align:center}
+table.mx td.base{outline:2px solid var(--ink);outline-offset:-2px;font-weight:700}
+table.mx td.ok{background:var(--ink);color:var(--white)}
+table.mx td.mid{background:var(--paper-2)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-soft);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:5px;border:1px solid var(--rule-strong)}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;font-size:12px;color:var(--ink-mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:10px 16px;border-radius:4px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Chess Capital · Real estate · Simulador</p>
+    <h1>FII de desenvolvimento — galpão logístico build-to-suit</h1>
+    <p class="lead">Mexa nas premissas e veja o ano estabilizado: capital integralizado, cap rate bruto, yield líquido do investidor, espaço para fee até a meta e a comparação com o mesmo projeto numa SPE no lucro presumido. Valores ilustrativos.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <aside class="inputs" id="inputs">
+    <div class="inputs-head">
+      <h2>Premissas</h2>
+      <div class="btns">
+        <button type="button" id="reset">Caso-base</button>
+        <button type="button" class="dark" id="share">Copiar link</button>
+      </div>
+    </div>
+    <div id="groups"></div>
+  </aside>
+
+  <div id="out">
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <h2>Ano estabilizado — fundo × SPE</h2>
+      <p class="sub" id="sub-comp"></p>
+      <div class="tbl-wrap"><table id="t-comp"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Yield líquido meta — qual cap bruto cada veículo precisa</h2>
+      <p class="sub">Mesmo aluguel; o capital (o preço do imóvel pronto) é o que se ajusta para entregar a meta ao investidor.</p>
+      <div class="tbl-wrap"><table id="t-meta"></table></div>
+      <p class="note">No fundo, as taxas crescem com o PL, então o capital da meta sai do espaço para fee, resolvido com a taxa marginal (gestão e administração acima do mínimo, mais a consultoria). Na SPE, IBS/CBS e IRPJ/CSLL do presumido dependem só da receita: o capital da meta é o resultado líquido ÷ a meta.</p>
+    </section>
+
+    <section class="card">
+      <h2>Sensibilidade — yield líquido do fundo</h2>
+      <p class="sub">Aluguel (linhas) × custo de obra (colunas), com as demais premissas da esquerda.</p>
+      <div class="tbl-wrap"><table class="mx" id="t-mx"></table></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span><span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Abertura do capital integralizado</h2>
+      <p class="sub" id="sub-ab"></p>
+      <div class="tbl-wrap"><table id="t-ab"></table></div>
+    </section>
+  </div>
+</main>
+<footer>
+  Simulação simplificada do ano estabilizado, em valores reais de hoje (sem IPCA). Fluxo mensal até o fim do ano estabilizado: compra do terreno à vista no 1º mês, obra com desembolso linear, chamadas de capital para manter o caixa mínimo e distribuição de 100% do resultado com o caixa formado. Tributos da SPE: lucro presumido e IBS/CBS pela carga efetiva do ano. Não é oferta nem recomendação de investimento.
+</footer>
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+'use strict';
+var D = Engine.DEFAULTS;
+// [chave, rótulo, unidade, tipo, passo, nota]
+var GROUPS = [
+  ['Imóvel e obra', true, [
+    ['abl','ABL — área construída locada','m²','num',100],
+    ['custoObra','Custo de obra','R$/m²','num',50],
+    ['terreno','Terreno, à vista','R$','num',500000],
+    ['itbi','ITBI na compra do terreno','%','pct',0.5],
+    ['iptuTerreno','IPTU do terreno até a entrega','% a.a.','pct',0.1],
+    ['prazoObra','Prazo de obra','meses','num',1],
+    ['inicioObraMeses','Início da obra depois do início do fundo','meses','num',1],
+    ['inicioFundo','Início do fundo e compra do terreno','mês','month'],
+    ['incc','Correção da obra — INCC','% a.a.','pct',0.5]
+  ]],
+  ['Locação', true, [
+    ['aluguel','Aluguel','R$/m²/mês','num',0.5],
+    ['carencia','Carência','meses','num',1],
+    ['vacancia','Vacância','%','pct',1],
+    ['corretagem','Corretagem','aluguéis','num',0.5,'pagos ao corretor depois da carência'],
+    ['defasagem','Defasagem de caixa do aluguel','meses','num',1]
+  ]],
+  ['Taxas do fundo', false, [
+    ['gestao','Taxa de gestão','% a.a.','pct',0.05,'sobre o PL a custo'],
+    ['gestaoMin','Gestão — mínimo mensal','R$','num',1000],
+    ['adm','Taxa de administração','% a.a.','pct',0.01,'sobre o PL a custo'],
+    ['admMin','Administração — mínimo mensal','R$','num',1000],
+    ['consultoria','Consultoria imobiliária','% a.a.','pct',0.1,'sobre o PL a custo'],
+    ['auditoria','Auditoria independente','R$/ano','num',5000],
+    ['laudo','Laudo de avaliação','R$/ano','num',5000],
+    ['estrGestora','Estruturação da gestora','R$','num',50000,'fee fixo, no 1º mês'],
+    ['estrAdm','Estruturação da administradora','R$','num',10000],
+    ['legais','Custos legais da estruturação e da compra','R$','num',50000]
+  ]],
+  ['Investidor', false, [
+    ['meta','Yield líquido meta do investidor','% a.a.','pct',0.25],
+    ['caixaMin','Caixa mínimo do fundo','R$','num',50000,'formado na chamada de capital']
+  ]],
+  ['SPE — lucro presumido', false, [
+    ['spePresuncao','Presunção do lucro na locação','%','pct',1],
+    ['speAcrescimo','Acréscimo na presunção acima do limite','%','pct',1],
+    ['speLimAcrescimo','Receita anual a partir da qual vale o acréscimo','R$','num',500000],
+    ['speIrpj','IRPJ','% da base','pct',0.5],
+    ['speAdicional','Adicional de IRPJ','% da base','pct',0.5],
+    ['speLimAdicional','Limite anual da base para o adicional','R$','num',10000],
+    ['speCsll','CSLL','% da base','pct',0.5],
+    ['speRepasse','IBS/CBS repassado ao locatário','0 ou 1','num',1,'1 = o locatário paga'],
+    ['speContab','Contabilidade da SPE','R$/mês','num',500],
+    ['speAuditoria','Auditoria da SPE','R$/ano','num',5000],
+    ['speIrDividendos','IR sobre os dividendos ao investidor PF','%','pct',1,'Lei 15.270/2025: 10% acima de R$ 50 mil/mês por PF']
+  ]]
+];
+var SPEC = {};
+GROUPS.forEach(function(g){ g[2].forEach(function(f){ SPEC[f[0]] = f; }); });
+
+var nf0 = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0});
+var nf2 = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function brl(x){ return (x<0?'(':'') + nf0.format(Math.abs(x)) + (x<0?')':''); }
+function mi(x){ return 'R$ ' + nf2.format(x/1e6).replace(/,(\d)\d$/, ',$1') + ' mi'; }
+function mi2(x){ return (x<0?'−':'') + 'R$ ' + nf2.format(Math.abs(x)/1e6) + ' mi'; }
+function pct(x){ return nf2.format(x*100) + '%'; }
+function pp(x){ return (x>=0?'+':'−') + nf2.format(Math.abs(x)*100) + ' p.p.'; }
+var MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function ym(o){ return MES[o.m-1] + '/' + String(o.y).slice(2); }
+
+// ---------- formulário
+var state = {};
+function toDisplay(key, v){ var t = SPEC[key][3]; if (t==='pct') return +(v*100).toFixed(6); return v; }
+function fromDisplay(key, s){ var t = SPEC[key][3]; if (t==='month') return s; var x = parseFloat(String(s).replace(',','.')); if (isNaN(x)) return D[key]; return t==='pct' ? x/100 : x; }
+
+var groupsEl = document.getElementById('groups');
+GROUPS.forEach(function(g){
+  var det = document.createElement('details'); if (g[1] || window.innerWidth > 900 && g[0] !== 'SPE — lucro presumido') det.open = true;
+  var sum = document.createElement('summary'); sum.textContent = g[0]; det.appendChild(sum);
+  var box = document.createElement('div'); box.className = 'fields';
+  g[2].forEach(function(f){
+    var row = document.createElement('div'); row.className = 'field'; row.id = 'f-' + f[0];
+    var lab = document.createElement('label'); lab.htmlFor = 'i-' + f[0]; lab.textContent = f[1];
+    if (f[5]) { var sm = document.createElement('small'); sm.textContent = f[5]; lab.appendChild(sm); }
+    var w = document.createElement('div'); w.className = 'inp';
+    var inp = document.createElement('input'); inp.id = 'i-' + f[0];
+    if (f[3]==='month') { inp.type = 'month'; } else { inp.type = 'number'; inp.inputMode = 'decimal'; inp.step = f[4] || 'any'; }
+    inp.addEventListener('input', function(){ state[f[0]] = fromDisplay(f[0], inp.value); schedule(); });
+    w.appendChild(inp);
+    if (f[3] !== 'month') { var u = document.createElement('span'); u.textContent = f[2]; w.appendChild(u); }
+    row.appendChild(lab); row.appendChild(w); box.appendChild(row);
+  });
+  det.appendChild(box); groupsEl.appendChild(det);
+});
+
+function fillInputs(){
+  Object.keys(SPEC).forEach(function(k){ document.getElementById('i-'+k).value = toDisplay(k, state[k]); });
+}
+function markChanged(){
+  Object.keys(SPEC).forEach(function(k){
+    var ch = SPEC[k][3]==='month' ? state[k] !== D[k] : Math.abs(state[k] - D[k]) > 1e-12;
+    document.getElementById('f-'+k).classList.toggle('changed', ch);
+  });
+}
+
+// ---------- link compartilhável
+function readHash(){
+  var s = {}; Object.keys(D).forEach(function(k){ s[k] = D[k]; });
+  var h = location.hash.replace(/^#/, '');
+  if (h) h.split('&').forEach(function(kv){
+    var a = kv.split('='); var k = decodeURIComponent(a[0]); if (!(k in D)) return;
+    var v = decodeURIComponent(a[1] || ''); s[k] = (k==='inicioFundo') ? v : (isNaN(parseFloat(v)) ? D[k] : parseFloat(v));
+  });
+  return s;
+}
+function writeHash(){
+  var parts = [];
+  Object.keys(D).forEach(function(k){
+    var ch = k==='inicioFundo' ? state[k] !== D[k] : Math.abs(state[k]-D[k]) > 1e-12;
+    if (ch) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(state[k]));
+  });
+  history.replaceState(null, '', parts.length ? '#' + parts.join('&') : location.pathname + location.search);
+}
+
+// ---------- render
+function row(cells, cls){ return '<tr' + (cls?' class="'+cls+'"':'') + '>' + cells.map(function(c){ return '<td>' + c + '</td>'; }).join('') + '</tr>'; }
+
+function render(){
+  var r = Engine.simulate(state), s = r.spe, s3 = r.spe2033, p = r.p;
+  var gap = r.yieldFII - p.meta;
+
+  document.getElementById('kpis').innerHTML = [
+    ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), (gap>=0?'acima':'abaixo') + ' da meta em ' + nf2.format(Math.abs(gap)*100) + ' p.p.'],
+    ['','Cap rate bruto', pct(r.capBruto), 'aluguel ÷ capital'],
+    ['','Espaço para fee até a meta', mi2(r.espaco), r.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
+    ['','Capital integralizado', mi2(r.capital), 'R$ ' + nf0.format(r.custoM2) + '/m² de ABL'],
+    ['','Cap bruto p/ a meta — fundo', pct(r.capMetaFII), 'aluguel ÷ capital da meta'],
+    ['','Cap bruto p/ a meta — SPE', pct(s.capMeta), pp(s.capMeta - r.capMetaFII) + ' vs. fundo (carga ' + s.ano + ')']
+  ].map(function(k){ return '<div class="kpi ' + k[0] + '"><div class="l">' + k[1] + '</div><div class="v">' + k[2] + '</div><div class="d">' + k[3] + '</div></div>'; }).join('');
+
+  document.getElementById('sub-comp').textContent = 'De ' + ym(r.periodo.inicio) + ' a ' + ym(r.periodo.fim) + ' (entrega em ' + ym(r.periodo.entrega) + '). Mesmo aluguel e mesmo capital: o cap rate bruto é igual nos dois veículos.';
+  var H = '<thead><tr><th></th><th>Fundo (FII)</th><th>SPE — carga ' + s.ano + '</th><th>SPE — carga 2033</th></tr></thead><tbody>';
+  H += row(['Capital integralizado (R$)', brl(r.capital), brl(r.capital), brl(r.capital)], 'tot');
+  H += row(['Receita de locação (R$)', brl(r.receita), brl(r.receita), brl(r.receita)]);
+  H += row(['Cap rate bruto', pct(r.capBruto), pct(r.capBruto), pct(r.capBruto)], 'tot');
+  if (Math.abs(r.iptu) > 0.5) H += row(['(−) IPTU do terreno (R$)', brl(r.iptu), brl(r.iptu), brl(r.iptu)]);
+  H += row(['(−) Taxas do fundo (R$)', brl(r.taxas.total), '–', '–']);
+  H += row(['&nbsp;&nbsp;&nbsp;gestão', brl(r.taxas.gestao), '', ''], 'sub');
+  H += row(['&nbsp;&nbsp;&nbsp;administração', brl(r.taxas.adm), '', ''], 'sub');
+  H += row(['&nbsp;&nbsp;&nbsp;consultoria imobiliária', brl(r.taxas.consultoria), '', ''], 'sub');
+  H += row(['&nbsp;&nbsp;&nbsp;auditoria, laudo, CVM e ANBIMA', brl(r.taxas.auditoria + r.taxas.cvm + r.taxas.anbima), '', ''], 'sub');
+  H += row(['(−) IBS/CBS sobre o aluguel (R$)', '–', brl(s.ibs), brl(s3.ibs)]);
+  H += row(['(−) IRPJ e CSLL — presumido (R$)', '–', brl(s.irCsll), brl(s3.irCsll)]);
+  H += row(['(−) Contabilidade e auditoria da SPE (R$)', '–', brl(s.custos), brl(s3.custos)]);
+  if (p.speIrDividendos > 0) H += row(['(−) IR sobre os dividendos (R$)', '–', brl(s.irDiv), brl(s3.irDiv)]);
+  H += row(['(=) Resultado líquido do investidor (R$)', brl(r.netFII), brl(s.liquido), brl(s3.liquido)], 'tot');
+  H += row(['Yield líquido on cost', pct(r.yieldFII), pct(s.yield), pct(s3.yield)], 'hl');
+  H += row(['Diferença para o fundo', '', pp(s.yield - r.yieldFII), pp(s3.yield - r.yieldFII)], 'sub');
+  H += row(['Custo do veículo ÷ receita', pct(r.custoVeiculoFII), pct(s.custoVeiculo), pct(s3.custoVeiculo)], 'sub');
+  document.getElementById('t-comp').innerHTML = H + '</tbody>';
+
+  var M = '<thead><tr><th></th><th>Fundo (FII)</th><th>SPE — carga ' + s.ano + '</th><th>SPE — carga 2033</th></tr></thead><tbody>';
+  M += row(['Yield líquido meta do investidor', pct(p.meta), pct(p.meta), pct(p.meta)]);
+  M += row(['Receita de locação (R$)', brl(r.receita), brl(r.receita), brl(r.receita)]);
+  M += row(['Capital que entrega a meta (R$)', brl(r.capitalMetaFII), brl(s.capitalMeta), brl(s3.capitalMeta)], 'tot');
+  M += row(['Cap rate bruto necessário', pct(r.capMetaFII), pct(s.capMeta), pct(s3.capMeta)], 'hl');
+  M += row(['Diferença para o fundo', '', pp(s.capMeta - r.capMetaFII), pp(s3.capMeta - r.capMetaFII)], 'sub');
+  M += row(['Espaço para fee — capital da meta − capital atual (R$)', brl(r.espaco), brl(s.espaco), brl(s3.espaco)]);
+  M += row(['Cap rate bruto atual', pct(r.capBruto), pct(r.capBruto), pct(r.capBruto)], 'sub');
+  document.getElementById('t-meta').innerHTML = M + '</tbody>';
+
+  // matriz de sensibilidade
+  var al = [-3,-2,-1,0,1,2,3].map(function(d){ return +(p.aluguel + d).toFixed(2); });
+  var ob = [-300,-200,-100,0,100,200,300].map(function(d){ return p.custoObra + d; });
+  var X = '<thead><tr><th>aluguel ↓ obra →</th>' + ob.map(function(o){ return '<th>' + nf0.format(o) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  al.forEach(function(a, i){
+    X += '<tr><td><b>' + nf2.format(a) + '</b></td>';
+    ob.forEach(function(o, j){
+      var t = {}; for (var k in state) t[k] = state[k]; t.aluguel = a; t.custoObra = o;
+      var y = Engine.simulate(t).yieldFII;
+      var cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + (i===3 && j===3 ? ' base' : '');
+      X += '<td class="' + cls + '">' + nf2.format(y*100) + '%</td>';
+    });
+    X += '</tr>';
+  });
+  document.getElementById('t-mx').innerHTML = X + '</tbody>';
+
+  var a = r.abertura;
+  document.getElementById('sub-ab').textContent = 'Até a última chamada de capital (' + ym(r.periodo.ultimaChamada) + ').';
+  var A = '<tbody>';
+  A += row(['Terreno', brl(a.terreno)]);
+  A += row(['ITBI', brl(a.itbi)]);
+  A += row(['Obra', brl(a.obra)]);
+  A += row(['Estruturação e custos legais', brl(a.estruturacao)]);
+  A += row(['IPTU do terreno e taxas do fundo até a última chamada', brl(a.iptuTaxas)]);
+  if (Math.abs(a.aluguelDist) > 0.5) A += row(['(−) Aluguel recebido e distribuições até lá', brl(a.aluguelDist)]);
+  A += row(['Caixa no fim', brl(a.caixaFim)]);
+  A += row(['(=) Capital integralizado', brl(r.capital)], 'tot');
+  document.getElementById('t-ab').innerHTML = A + '</tbody>';
+
+  markChanged();
+  writeHash();
+}
+
+var timer = null;
+function schedule(){ clearTimeout(timer); timer = setTimeout(render, 120); }
+
+document.getElementById('reset').addEventListener('click', function(){
+  Object.keys(D).forEach(function(k){ state[k] = D[k]; }); fillInputs(); render();
+});
+document.getElementById('share').addEventListener('click', function(){
+  var url = location.href;
+  function ok(){ toast('Link copiado com estas premissas'); }
+  if (navigator.share && window.innerWidth < 900) { navigator.share({ title: document.title, url: url }).catch(function(){}); return; }
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, function(){ prompt('Copie o link:', url); });
+  else prompt('Copie o link:', url);
+});
+function toast(t){ var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); setTimeout(function(){ el.classList.remove('on'); }, 1800); }
+
+state = readHash(); fillInputs(); render();
+})();
+</script>
+</body>
+</html>

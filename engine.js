@@ -1,0 +1,187 @@
+// Motor do simulador — FII de desenvolvimento de galpão logístico (build-to-suit).
+// Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
+// depois a conta do ano estabilizado e a comparação FUNDO × SPE.
+(function (root) {
+  'use strict';
+
+  var CVM = [[0, 3162.29], [5031489.21, 4743.42], [10062978.41, 7115.15], [20125956.81, 9486.88],
+    [40251913.61, 12649.14], [80503827.21, 20238.66], [161007654.41, 30357.96], [322015308.81, 40477.29],
+    [644030617.61, 50596.62], [1288061215.21, 56921.21]];
+  var ANBIMA = [[0, 390], [2500000.01, 588], [5000000.01, 870], [10000000.01, 1176], [20000000.01, 1560],
+    [40000000.01, 2508], [80000000.01, 3768], [160000000.01, 4416], [320000000.01, 5502], [640000000.01, 6216]];
+  var IBS_CBS = { 2027: 0.0264, 2028: 0.0264, 2029: 0.03171, 2030: 0.03702, 2031: 0.04233, 2032: 0.04764, 2033: 0.0795 };
+
+  var DEFAULTS = {
+    // imóvel e obra
+    abl: 30600.5,            // m² construídos = ABL locada
+    custoObra: 2300,         // R$/m²
+    terreno: 20000000,       // R$, à vista
+    itbi: 0.02,
+    iptuTerreno: 0.006,      // % a.a. do preço, até a entrega
+    incc: 0,                 // % a.a.
+    inicioFundo: '2027-02',  // compra do terreno
+    inicioObraMeses: 0,      // meses depois do início do fundo
+    prazoObra: 12,           // meses
+    // locação
+    aluguel: 30,             // R$/m²/mês
+    carencia: 0,
+    vacancia: 0,
+    corretagem: 0,           // nº de aluguéis ao corretor
+    defasagem: 1,            // meses entre faturar e receber
+    // fundo
+    gestao: 0.003, gestaoMin: 18000,
+    adm: 0.0013, admMin: 15000,
+    consultoria: 0.01,
+    auditoria: 40000, laudo: 20000,
+    estrGestora: 0, estrAdm: 50000, legais: 500000,
+    caixaMin: 300000,
+    meta: 0.105,
+    // SPE
+    speRepasse: 0, spePresuncao: 0.32, speAcrescimo: 0.2, speLimAcrescimo: 5000000,
+    speIrpj: 0.15, speAdicional: 0.10, speLimAdicional: 240000, speCsll: 0.09,
+    speContab: 5000, speAuditoria: 20000, speIrDividendos: 0
+  };
+
+  function lookup(table, x) {
+    var v = table[0][1];
+    for (var i = 0; i < table.length; i++) if (x >= table[i][0]) v = table[i][1];
+    return v;
+  }
+  function round2(x) { return Math.round(x * 100) / 100; }
+  function ibsRate(year) {
+    var y = Math.min(Math.max(year, 2027), 2033);
+    return IBS_CBS[y];
+  }
+
+  function simulate(inp) {
+    var p = {};
+    for (var k in DEFAULTS) p[k] = (inp && inp[k] !== undefined && inp[k] !== '') ? inp[k] : DEFAULTS[k];
+    var parts = String(p.inicioFundo).split('-');
+    var y0 = +parts[0], m0 = +parts[1];
+    var idx0 = y0 * 12 + m0;                       // índice do mês (ano×12+mês)
+    var obraIni = idx0 + Math.round(p.inicioObraMeses);
+    var prazo = Math.max(1, Math.round(p.prazoObra));
+    var entrega = obraIni + prazo;
+    var custoObraTotal = p.abl * p.custoObra;
+    var aluguelMes = p.abl * p.aluguel * (1 - p.vacancia);
+    var rentStart = entrega + Math.round(p.carencia);          // primeiro mês faturado
+    var recvStart = rentStart + Math.round(p.defasagem);       // primeiro mês recebido
+    var stabStart = entrega + Math.round(p.carencia) + Math.ceil(p.corretagem) + Math.round(p.defasagem);
+    var stabEnd = stabStart + 11;
+
+    var caixa = 0, pl = 0, chamadas = 0;
+    var ab = { terreno: 0, itbi: 0, obra: 0, estruturacao: 0, iptuTaxas: 0, aluguelDist: 0, caixaFim: 0 };
+    var ultimaChamada = null;
+    var stab = { receita: 0, iptu: 0, gestao: 0, adm: 0, consultoria: 0, auditoria: 0, cvm: 0, anbima: 0 };
+    var mensal = [];
+
+    for (var idx = idx0; idx <= stabEnd; idx++) {
+      var year = Math.floor((idx - 1) / 12), month = ((idx - 1) % 12) + 1;
+      var opera = 1;
+      // receita
+      var faturado = (idx >= rentStart) ? aluguelMes : 0;
+      var recebido = (idx >= recvStart) ? aluguelMes : 0;
+      var k = idx - recvStart;
+      var corret = (idx >= recvStart) ? -recebido * Math.min(1, Math.max(0, p.corretagem - k)) : 0;
+      var receita = recebido + corret;
+      // custos do projeto
+      var terreno = (idx === idx0) ? p.terreno : 0;
+      var itbi = (idx === idx0) ? p.terreno * p.itbi : 0;
+      var curva = (idx >= obraIni && idx < obraIni + prazo) ? 1 / prazo : 0;
+      var obra = custoObraTotal * curva * Math.pow(1 + p.incc, Math.floor(Math.max(0, idx - obraIni) / 12));
+      var iptu = -((idx >= idx0 && idx < entrega) ? p.terreno * p.iptuTerreno / 12 : 0);
+      // taxas
+      var gestao = -opera * Math.max(p.gestao / 12 * pl, p.gestaoMin);
+      var adm = -opera * Math.max(p.adm / 12 * pl, p.admMin);
+      var consult = -opera * p.consultoria / 12 * pl;
+      var audit = -opera * (month === 12 ? (p.auditoria + p.laudo) : 0);
+      var cvm = -((month === 5 && year > y0) ? 1 : 0) * opera * lookup(CVM, pl);
+      var anbima = -opera * (month % 2 === 0 ? 1 : 0) * lookup(ANBIMA, pl) / 6;
+      var taxas = gestao + adm + consult + audit + cvm + anbima;
+      var resultado = receita + iptu + taxas;
+      var estr = (idx === idx0) ? (p.estrGestora + p.estrAdm + p.legais) : 0;
+      var fcl = resultado - estr - (terreno + itbi + obra);
+      var chamada = opera * round2(Math.max(0, p.caixaMin - (caixa + fcl)));
+      var fator = (caixa + 1 >= p.caixaMin) ? 1 : 0.95;
+      var dist = Math.max(0, Math.min(fator * resultado, caixa + fcl + chamada - p.caixaMin));
+      caixa = caixa + fcl + chamada - dist;
+
+      if (chamada > 0) {
+        ultimaChamada = idx;
+      }
+      chamadas += chamada;
+      mensal.push({ idx: idx, terreno: terreno, itbi: itbi, obra: obra, estr: estr, iptu: iptu, taxas: taxas,
+        receita: receita, dist: dist, chamada: chamada, caixa: caixa, pl: pl });
+
+      if (idx >= stabStart && idx <= stabEnd) {
+        stab.receita += receita; stab.iptu += iptu; stab.gestao += gestao; stab.adm += adm;
+        stab.consultoria += consult; stab.auditoria += audit; stab.cvm += cvm; stab.anbima += anbima;
+      }
+      pl += chamada; // PL a custo do mês seguinte = capital integralizado até este mês
+    }
+
+    // abertura do capital até a última chamada
+    var ult = ultimaChamada === null ? idx0 : ultimaChamada;
+    mensal.forEach(function (r) {
+      if (r.idx > ult) return;
+      ab.terreno += r.terreno; ab.itbi += r.itbi; ab.obra += r.obra; ab.estruturacao += r.estr;
+      ab.iptuTaxas -= (r.iptu + r.taxas); ab.aluguelDist -= (r.receita - r.dist);
+      if (r.idx === ult) ab.caixaFim = r.caixa;
+    });
+
+    var K = chamadas;
+    var taxasFundo = stab.gestao + stab.adm + stab.consultoria + stab.auditoria + stab.cvm + stab.anbima;
+    var R = stab.receita;
+    var netFII = R + stab.iptu + taxasFundo;
+    var marginal = p.gestao * ((-stab.gestao) > 12 * p.gestaoMin ? 1 : 0)
+                 + p.adm * ((-stab.adm) > 12 * p.admMin ? 1 : 0) + p.consultoria;
+    var espaco = K > 0 ? (netFII - p.meta * K) / (p.meta + marginal) : 0;
+
+    function spe(yearIbs) {
+      var ibs = -(1 - p.speRepasse) * R * ibsRate(yearIbs);
+      var liq = Math.max(0, R + ibs);
+      var base = p.spePresuncao * (1 + p.speAcrescimo * Math.max(0, 1 - p.speLimAcrescimo / Math.max(1, R + ibs))) * liq;
+      var irCsll = -(p.speIrpj * base + p.speAdicional * Math.max(0, base - p.speLimAdicional) + p.speCsll * base);
+      var custos = -(12 * p.speContab + p.speAuditoria);
+      var distribuivel = R + stab.iptu + ibs + irCsll + custos;
+      var irDiv = -p.speIrDividendos * distribuivel;
+      var liquido = distribuivel + irDiv;
+      var Kmeta = p.meta > 0 ? liquido / p.meta : 0;
+      return { ano: yearIbs, ibs: ibs, irCsll: irCsll, custos: custos, distribuivel: distribuivel, irDiv: irDiv,
+        liquido: liquido, yield: K > 0 ? liquido / K : 0, custoVeiculo: R > 0 ? -(ibs + irCsll + custos + irDiv) / R : 0,
+        capitalMeta: Kmeta, capMeta: Kmeta > 0 ? R / Kmeta : 0, espaco: Kmeta - K };
+    }
+    var anoStab = Math.floor((stabEnd - 1) / 12);
+    var KmetaFII = K + espaco;
+
+    function ym(i) { var y = Math.floor((i - 1) / 12), m = ((i - 1) % 12) + 1; return { y: y, m: m }; }
+
+    return {
+      p: p,
+      periodo: { inicio: ym(stabStart), fim: ym(stabEnd), entrega: ym(entrega), ultimaChamada: ym(ult) },
+      custoObraTotal: custoObraTotal,
+      capital: K,
+      abertura: ab,
+      receita: R,
+      iptu: stab.iptu,
+      taxas: { gestao: stab.gestao, adm: stab.adm, consultoria: stab.consultoria, auditoria: stab.auditoria,
+        cvm: stab.cvm, anbima: stab.anbima, total: taxasFundo },
+      netFII: netFII,
+      capBruto: K > 0 ? R / K : 0,
+      yieldFII: K > 0 ? netFII / K : 0,
+      custoVeiculoFII: R > 0 ? -taxasFundo / R : 0,
+      marginal: marginal,
+      espaco: espaco,
+      capitalMetaFII: KmetaFII,
+      capMetaFII: KmetaFII > 0 ? R / KmetaFII : 0,
+      custoM2: p.abl > 0 ? K / p.abl : 0,
+      spe: spe(anoStab),
+      spe2033: spe(2033),
+      mensal: mensal
+    };
+  }
+
+  var api = { simulate: simulate, DEFAULTS: DEFAULTS, IBS_CBS: IBS_CBS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Engine = api;
+})(this);
