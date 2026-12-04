@@ -100,7 +100,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;font-size:12px;color:v
   <div class="wrap">
     <p class="eyebrow">Chess Capital · Real estate · Simulador</p>
     <h1>FII de desenvolvimento — galpão logístico build-to-suit</h1>
-    <p class="lead">Mexa nas premissas e veja o ano estabilizado do primeiro galpão: capital integralizado, cap rate bruto, yield líquido do investidor (já descontada a participação do desenvolvedor), espaço para fee até a meta e a comparação com o mesmo projeto numa SPE no lucro presumido. Valores ilustrativos.</p>
+    <p class="lead">Mexa nas premissas e veja o ano estabilizado: capital integralizado, cap rate bruto, yield líquido do investidor, espaço para fee até a meta e a comparação com o mesmo projeto numa SPE no lucro presumido. Valores ilustrativos.</p>
   </div>
 </header>
 
@@ -134,7 +134,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;font-size:12px;color:v
 
     <section class="card">
       <h2>Sensibilidade — yield líquido do fundo</h2>
-      <p class="sub" id="sub-mx">Aluguel (linhas) × custo de obra (colunas), com as demais premissas da esquerda.</p>
+      <p class="sub">Aluguel (linhas) × custo de obra (colunas), com as demais premissas da esquerda.</p>
       <div class="tbl-wrap"><table class="mx" id="t-mx"></table></div>
       <div class="legend"><span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span><span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span></div>
     </section>
@@ -160,8 +160,7 @@ var D = Engine.DEFAULTS;
 var GROUPS = [
   ['Imóvel e obra', true, [
     ['abl','ABL — área construída locada','m²','num',100],
-    ['custoObra','Custo de obra turn-key','R$/m²','num',50],
-    ['contingencia','Extras e contingência','% da obra','pct',0.5],
+    ['custoObra','Custo de obra','R$/m²','num',50],
     ['feeDev','Fee de desenvolvimento','% da obra','pct',0.5,'pago nos 3 primeiros meses de obra'],
     ['terreno','Terreno, à vista','R$','num',500000],
     ['itbi','ITBI na compra do terreno','%','pct',0.5],
@@ -191,7 +190,7 @@ var GROUPS = [
     ['legais','Custos legais da estruturação e da compra','R$','num',50000]
   ]],
   ['Investidor', false, [
-    ['participacao','Participação do investidor','%','pct',5,'no resultado e na venda; o desenvolvedor fica com o resto sem aportar'],
+    ['participacao','Participação do investidor','%','pct',5,'no resultado; o desenvolvedor fica com o resto sem aportar'],
     ['meta','Yield líquido meta do investidor','% a.a.','pct',0.25],
     ['caixaMin','Caixa mínimo do fundo','R$','num',50000,'formado na chamada de capital']
   ]],
@@ -298,7 +297,7 @@ function render(){
   document.getElementById('kpis').innerHTML = [
     ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), (gap>=0?'acima':'abaixo') + ' da meta em ' + nf2.format(Math.abs(gap)*100) + ' p.p.'],
     ['','Cap rate bruto', pct(r.capBruto), 'aluguel ÷ capital'],
-    ['','Espaço para fee até a meta', mi2(r.espaco), (r.espaco>=0 ? 'além' : 'falta, já com') + ' o fee de ' + mi2(r.feeTotal).replace('−','')],
+    ['','Espaço para fee até a meta', mi2(r.espaco), r.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
     ['','Capital integralizado', mi2(r.capital), 'R$ ' + nf0.format(r.custoM2) + '/m² de ABL'],
     ['','Cap bruto p/ a meta — fundo', pct(r.capMetaFII), 'aluguel ÷ capital da meta'],
     ['','Cap bruto p/ a meta — SPE', pct(s.capMeta), pp(s.capMeta - r.capMetaFII) + ' vs. fundo (carga ' + s.ano + ')']
@@ -318,9 +317,8 @@ function render(){
   H += row(['(−) IBS/CBS sobre o aluguel (R$)', '–', brl(s.ibs), brl(s3.ibs)]);
   H += row(['(−) IRPJ e CSLL — presumido (R$)', '–', brl(s.irCsll), brl(s3.irCsll)]);
   H += row(['(−) Contabilidade e auditoria da SPE (R$)', '–', brl(s.custos), brl(s3.custos)]);
-  H += row(['(=) Resultado distribuível (R$)', brl(r.netFII), brl(s.distribuivel), brl(s3.distribuivel)], 'tot');
-  if (p.participacao < 1) H += row(['(−) Participação do desenvolvedor — ' + nf0.format((1-p.participacao)*100) + '% (R$)', brl(r.devFII), brl(s.dev), brl(s3.dev)]);
   if (p.speIrDividendos > 0) H += row(['(−) IR sobre os dividendos (R$)', '–', brl(s.irDiv), brl(s3.irDiv)]);
+  if (p.participacao < 1) H += row(['(−) Participação do desenvolvedor — ' + nf0.format((1-p.participacao)*100) + '% (R$)', brl(r.devFII), brl(s.dev), brl(s3.dev)]);
   H += row(['(=) Resultado líquido do investidor (R$)', brl(r.invFII), brl(s.liquido), brl(s3.liquido)], 'tot');
   H += row(['Yield líquido on cost', pct(r.yieldFII), pct(s.yield), pct(s3.yield)], 'hl');
   H += row(['Diferença para o fundo', '', pp(s.yield - r.yieldFII), pp(s3.yield - r.yieldFII)], 'sub');
@@ -330,7 +328,6 @@ function render(){
   var M = '<thead><tr><th></th><th>Fundo (FII)</th><th>SPE — carga ' + s.ano + '</th><th>SPE — carga 2033</th></tr></thead><tbody>';
   M += row(['Yield líquido meta do investidor', pct(p.meta), pct(p.meta), pct(p.meta)]);
   M += row(['Receita de locação (R$)', brl(r.receita), brl(r.receita), brl(r.receita)]);
-  if (p.participacao < 1) M += row(['Participação do investidor', pct(p.participacao), pct(p.participacao), pct(p.participacao)], 'sub');
   M += row(['Capital que entrega a meta (R$)', brl(r.capitalMetaFII), brl(s.capitalMeta), brl(s3.capitalMeta)], 'tot');
   M += row(['Cap rate bruto necessário', pct(r.capMetaFII), pct(s.capMeta), pct(s3.capMeta)], 'hl');
   M += row(['Diferença para o fundo', '', pp(s.capMeta - r.capMetaFII), pp(s3.capMeta - r.capMetaFII)], 'sub');
@@ -340,8 +337,8 @@ function render(){
 
   // matriz de sensibilidade
   var al = [-3,-2,-1,0,1,2,3].map(function(d){ return +(p.aluguel + d).toFixed(2); });
-  var dObra = [-300,-200,-100,0,100,200,300], ob = dObra.map(function(d){ return p.custoObra + d; });
-  var X = '<thead><tr><th>aluguel ↓ obra →</th>' + dObra.map(function(d){ return '<th>' + (d===0 ? 'atual' : (d>0?'+':'−') + nf0.format(Math.abs(d))) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  var ob = [-300,-200,-100,0,100,200,300].map(function(d){ return p.custoObra + d; });
+  var X = '<thead><tr><th>aluguel ↓ obra →</th>' + ob.map(function(o){ return '<th>' + nf0.format(o) + '</th>'; }).join('') + '</tr></thead><tbody>';
   al.forEach(function(a, i){
     X += '<tr><td><b>' + nf2.format(a) + '</b></td>';
     ob.forEach(function(o, j){
@@ -353,7 +350,6 @@ function render(){
     X += '</tr>';
   });
   document.getElementById('t-mx').innerHTML = X + '</tbody>';
-  document.getElementById('sub-mx').textContent = 'Aluguel em R$/m²/mês (linhas) × variação do custo turn-key em R$/m² sobre o atual de R$ ' + nf2.format(p.custoObra) + ' (colunas), com as demais premissas da esquerda.';
 
   var a = r.abertura;
   document.getElementById('sub-ab').textContent = 'Até a última chamada de capital (' + ym(r.periodo.ultimaChamada) + ').';

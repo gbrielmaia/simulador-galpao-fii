@@ -14,8 +14,8 @@
   var DEFAULTS = {
     // imóvel e obra
     abl: 31308,              // m² construídos = ABL locada
-    custoObra: 2267.790979941229,  // R$/m² — turn-key
-    contingencia: 0.015,     // extras e contingência, % da obra
+    custoObra: 2267.790979941229 * 1.015,  // R$/m² — turn-key + 1,5% de extras e contingência
+    contingencia: 0,         // extras e contingência, % da obra (já no custo de obra)
     feeDev: 0.02,            // fee de desenvolvimento, % da obra, nos 3 primeiros meses de obra
     terreno: 20000000,       // R$, à vista
     itbi: 0.025,
