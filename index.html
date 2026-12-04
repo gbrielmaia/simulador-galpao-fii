@@ -221,8 +221,16 @@ function ym(o){ return MES[o.m-1] + '/' + String(o.y).slice(2); }
 
 // ---------- formulário
 var state = {};
-function toDisplay(key, v){ var t = SPEC[key][3]; if (t==='pct') return +(v*100).toFixed(6); return v; }
-function fromDisplay(key, s){ var t = SPEC[key][3]; if (t==='month') return s; var x = parseFloat(String(s).replace(',','.')); if (isNaN(x)) return D[key]; return t==='pct' ? x/100 : x; }
+var nfIn = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:4});
+function toDisplay(key, v){ var t = SPEC[key][3]; if (t==='month') return v; return nfIn.format(t==='pct' ? +(v*100).toFixed(6) : v); }
+function parseBR(str){
+  var x = String(str).trim().replace(/\s|R\$|%/g,'');
+  if (x === '' || x === '-') return NaN;
+  if (x.indexOf(',') >= 0) x = x.replace(/\./g,'').replace(',','.');          // 20.000.000,50 → 20000000.50
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g,'');         // 20.000.000 → 20000000
+  return parseFloat(x);                                                       // 0.3 → 0.3
+}
+function fromDisplay(key, s){ var t = SPEC[key][3]; if (t==='month') return s; var x = parseBR(s); if (isNaN(x)) return null; return t==='pct' ? x/100 : x; }
 
 var groupsEl = document.getElementById('groups');
 GROUPS.forEach(function(g){
@@ -235,8 +243,12 @@ GROUPS.forEach(function(g){
     if (f[5]) { var sm = document.createElement('small'); sm.textContent = f[5]; lab.appendChild(sm); }
     var w = document.createElement('div'); w.className = 'inp';
     var inp = document.createElement('input'); inp.id = 'i-' + f[0];
-    if (f[3]==='month') { inp.type = 'month'; } else { inp.type = 'number'; inp.inputMode = 'decimal'; inp.step = f[4] || 'any'; }
-    inp.addEventListener('input', function(){ state[f[0]] = fromDisplay(f[0], inp.value); schedule(); });
+    if (f[3]==='month') { inp.type = 'month'; } else { inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.spellcheck = false; }
+    inp.addEventListener('input', function(){ var v = fromDisplay(f[0], inp.value); if (v !== null) { state[f[0]] = v; schedule(); } });
+    if (f[3] !== 'month') {
+      inp.addEventListener('blur', function(){ inp.value = toDisplay(f[0], state[f[0]]); });
+      inp.addEventListener('focus', function(){ setTimeout(function(){ inp.select(); }, 0); });
+    }
     w.appendChild(inp);
     if (f[3] !== 'month') { var u = document.createElement('span'); u.textContent = f[2]; w.appendChild(u); }
     row.appendChild(lab); row.appendChild(w); box.appendChild(row);
