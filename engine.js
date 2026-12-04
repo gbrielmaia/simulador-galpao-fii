@@ -13,10 +13,12 @@
 
   var DEFAULTS = {
     // imóvel e obra
-    abl: 30600.5,            // m² construídos = ABL locada
-    custoObra: 2300,         // R$/m²
+    abl: 31308,              // m² construídos = ABL locada
+    custoObra: 2267.790979941229,  // R$/m² — turn-key
+    contingencia: 0.015,     // extras e contingência, % da obra
+    feeDev: 0.02,            // fee de desenvolvimento, % da obra, nos 3 primeiros meses de obra
     terreno: 20000000,       // R$, à vista
-    itbi: 0.02,
+    itbi: 0.025,
     iptuTerreno: 0.006,      // % a.a. do preço, até a entrega
     incc: 0,                 // % a.a.
     inicioFundo: '2027-02',  // compra do terreno
@@ -26,7 +28,7 @@
     aluguel: 30,             // R$/m²/mês
     carencia: 0,
     vacancia: 0,
-    corretagem: 0,           // nº de aluguéis ao corretor
+    corretagem: 1,           // nº de aluguéis ao corretor
     defasagem: 1,            // meses entre faturar e receber
     // fundo
     gestao: 0.003, gestaoMin: 18000,
@@ -36,6 +38,7 @@
     estrGestora: 0, estrAdm: 50000, legais: 500000,
     caixaMin: 300000,
     meta: 0.105,
+    participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar
     // SPE
     speRepasse: 0, spePresuncao: 0.32, speAcrescimo: 0.2, speLimAcrescimo: 5000000,
     speIrpj: 0.15, speAdicional: 0.10, speLimAdicional: 240000, speCsll: 0.09,
@@ -62,7 +65,7 @@
     var obraIni = idx0 + Math.round(p.inicioObraMeses);
     var prazo = Math.max(1, Math.round(p.prazoObra));
     var entrega = obraIni + prazo;
-    var custoObraTotal = p.abl * p.custoObra;
+    var custoObraTotal = p.abl * p.custoObra * (1 + p.contingencia);
     var aluguelMes = p.abl * p.aluguel * (1 - p.vacancia);
     var rentStart = entrega + Math.round(p.carencia);          // primeiro mês faturado
     var recvStart = rentStart + Math.round(p.defasagem);       // primeiro mês recebido
@@ -70,7 +73,7 @@
     var stabEnd = stabStart + 11;
 
     var caixa = 0, pl = 0, chamadas = 0;
-    var ab = { terreno: 0, itbi: 0, obra: 0, estruturacao: 0, iptuTaxas: 0, aluguelDist: 0, caixaFim: 0 };
+    var ab = { terreno: 0, itbi: 0, obra: 0, fee: 0, estruturacao: 0, iptuTaxas: 0, aluguelDist: 0, caixaFim: 0 };
     var ultimaChamada = null;
     var stab = { receita: 0, iptu: 0, gestao: 0, adm: 0, consultoria: 0, auditoria: 0, cvm: 0, anbima: 0 };
     var mensal = [];
@@ -88,7 +91,10 @@
       var terreno = (idx === idx0) ? p.terreno : 0;
       var itbi = (idx === idx0) ? p.terreno * p.itbi : 0;
       var curva = (idx >= obraIni && idx < obraIni + prazo) ? 1 / prazo : 0;
-      var obra = custoObraTotal * curva * Math.pow(1 + p.incc, Math.floor(Math.max(0, idx - obraIni) / 12));
+      var fInc = Math.pow(1 + p.incc, Math.floor(Math.max(0, idx - obraIni) / 12));
+      var nFee = Math.min(3, prazo);
+      var obra = custoObraTotal * curva * fInc;
+      var fee = (idx >= obraIni && idx < obraIni + nFee) ? p.feeDev * custoObraTotal / nFee * fInc : 0;
       var iptu = -((idx >= idx0 && idx < entrega) ? p.terreno * p.iptuTerreno / 12 : 0);
       // taxas
       var gestao = -opera * Math.max(p.gestao / 12 * pl, p.gestaoMin);
@@ -100,7 +106,7 @@
       var taxas = gestao + adm + consult + audit + cvm + anbima;
       var resultado = receita + iptu + taxas;
       var estr = (idx === idx0) ? (p.estrGestora + p.estrAdm + p.legais) : 0;
-      var fcl = resultado - estr - (terreno + itbi + obra);
+      var fcl = resultado - estr - (terreno + itbi + obra + fee);
       var chamada = opera * round2(Math.max(0, p.caixaMin - (caixa + fcl)));
       var fator = (caixa + 1 >= p.caixaMin) ? 1 : 0.95;
       var dist = Math.max(0, Math.min(fator * resultado, caixa + fcl + chamada - p.caixaMin));
@@ -110,7 +116,7 @@
         ultimaChamada = idx;
       }
       chamadas += chamada;
-      mensal.push({ idx: idx, terreno: terreno, itbi: itbi, obra: obra, estr: estr, iptu: iptu, taxas: taxas,
+      mensal.push({ idx: idx, terreno: terreno, itbi: itbi, obra: obra, fee: fee, estr: estr, iptu: iptu, taxas: taxas,
         receita: receita, dist: dist, chamada: chamada, caixa: caixa, pl: pl });
 
       if (idx >= stabStart && idx <= stabEnd) {
@@ -124,7 +130,7 @@
     var ult = ultimaChamada === null ? idx0 : ultimaChamada;
     mensal.forEach(function (r) {
       if (r.idx > ult) return;
-      ab.terreno += r.terreno; ab.itbi += r.itbi; ab.obra += r.obra; ab.estruturacao += r.estr;
+      ab.terreno += r.terreno; ab.itbi += r.itbi; ab.obra += r.obra; ab.fee += r.fee; ab.estruturacao += r.estr;
       ab.iptuTaxas -= (r.iptu + r.taxas); ab.aluguelDist -= (r.receita - r.dist);
       if (r.idx === ult) ab.caixaFim = r.caixa;
     });
@@ -135,7 +141,10 @@
     var netFII = R + stab.iptu + taxasFundo;
     var marginal = p.gestao * ((-stab.gestao) > 12 * p.gestaoMin ? 1 : 0)
                  + p.adm * ((-stab.adm) > 12 * p.admMin ? 1 : 0) + p.consultoria;
-    var espaco = K > 0 ? (netFII - p.meta * K) / (p.meta + marginal) : 0;
+    var part = p.participacao;
+    var devFII = -(1 - part) * netFII;
+    var invFII = netFII + devFII;
+    var espaco = K > 0 ? (part * netFII - p.meta * K) / (p.meta + part * marginal) : 0;
 
     function spe(yearIbs) {
       var ibs = -(1 - p.speRepasse) * R * ibsRate(yearIbs);
@@ -144,10 +153,11 @@
       var irCsll = -(p.speIrpj * base + p.speAdicional * Math.max(0, base - p.speLimAdicional) + p.speCsll * base);
       var custos = -(12 * p.speContab + p.speAuditoria);
       var distribuivel = R + stab.iptu + ibs + irCsll + custos;
-      var irDiv = -p.speIrDividendos * distribuivel;
-      var liquido = distribuivel + irDiv;
+      var dev = -(1 - part) * distribuivel;
+      var irDiv = -p.speIrDividendos * (distribuivel + dev);
+      var liquido = distribuivel + dev + irDiv;
       var Kmeta = p.meta > 0 ? liquido / p.meta : 0;
-      return { ano: yearIbs, ibs: ibs, irCsll: irCsll, custos: custos, distribuivel: distribuivel, irDiv: irDiv,
+      return { ano: yearIbs, ibs: ibs, irCsll: irCsll, custos: custos, distribuivel: distribuivel, dev: dev, irDiv: irDiv,
         liquido: liquido, yield: K > 0 ? liquido / K : 0, custoVeiculo: R > 0 ? -(ibs + irCsll + custos + irDiv) / R : 0,
         capitalMeta: Kmeta, capMeta: Kmeta > 0 ? R / Kmeta : 0, espaco: Kmeta - K };
     }
@@ -167,8 +177,11 @@
       taxas: { gestao: stab.gestao, adm: stab.adm, consultoria: stab.consultoria, auditoria: stab.auditoria,
         cvm: stab.cvm, anbima: stab.anbima, total: taxasFundo },
       netFII: netFII,
+      devFII: devFII,
+      invFII: invFII,
+      feeTotal: p.feeDev * custoObraTotal,
       capBruto: K > 0 ? R / K : 0,
-      yieldFII: K > 0 ? netFII / K : 0,
+      yieldFII: K > 0 ? invFII / K : 0,
       custoVeiculoFII: R > 0 ? -taxasFundo / R : 0,
       marginal: marginal,
       espaco: espaco,
