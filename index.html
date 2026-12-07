@@ -330,6 +330,8 @@ function applyVisao(){
   [].forEach.call(document.querySelectorAll('[data-visoes]'), function(el){
     el.hidden = (' ' + el.getAttribute('data-visoes') + ' ').indexOf(' ' + visao + ' ') < 0;
   });
+  // na visão SPE, as premissas da SPE são as que importam: abre o grupo no desktop
+  if (visao === 'spe' && window.innerWidth > 900) document.getElementById('g-spe').open = true;
 }
 
 function render(){

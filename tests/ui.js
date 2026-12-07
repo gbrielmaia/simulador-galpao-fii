@@ -62,6 +62,7 @@ t('visão SPE — destaque, cartões e premissas', function () {
   assert.ok(visivel(h, 'card-mx') && visivel(h, 'card-ab') && visivel(h, 'card-res'), 'cartões da SPE');
   assert.ok(!visivel(h, 'g-taxas'), 'esconde Taxas do fundo');
   assert.ok(visivel(h, 'g-spe'), 'mostra SPE — lucro presumido');
+  assert.ok(/\sopen(=""|\s|>)/.test(tag(h, 'g-spe')), 'SPE — lucro presumido aberto na visão SPE (desktop)');
   assert.ok(/R\$ 95,02 mi/.test(h), 'capital próprio da SPE (R$ 95,02 mi)');
 });
 
