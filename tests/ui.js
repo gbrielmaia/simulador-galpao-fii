@@ -49,13 +49,14 @@ t('seletor com as três visões no cabeçalho', function () {
   assert.ok(/>SPE x FII</.test(m[0]), 'rótulo SPE x FII');
 });
 
-t('logotipo da Chess no cabeçalho', function () {
-  var m = H.padrao.match(/<header class="top">[\s\S]*?<\/header>/);
-  var img = m && m[0].match(/<img[^>]*class="logo"[^>]*>/);
-  assert.ok(img, 'img.logo no cabeçalho');
-  assert.ok(/alt="Chess Capital"/.test(img[0]), 'alt "Chess Capital"');
-  var src = img[0].match(/src="([^"]+)"/)[1];
-  assert.ok(fs.existsSync(path.resolve(__dirname, '..', src)), 'arquivo do logo existe: ' + src);
+t('logotipo da Chess na aba do navegador (favicon)', function () {
+  [['icon', 'favicon-32.png'], ['apple-touch-icon', 'apple-touch-icon.png']].forEach(function (p) {
+    var m = H.padrao.match(new RegExp('<link[^>]*rel="' + p[0] + '"[^>]*>'));
+    assert.ok(m, 'link rel=' + p[0]);
+    var href = m[0].match(/href="([^"]+)"/)[1];
+    assert.ok(/assets\//.test(href) && href.indexOf(p[1]) >= 0, p[0] + ' aponta para ' + p[1] + ': ' + href);
+    assert.ok(fs.existsSync(path.resolve(__dirname, '..', href)), 'arquivo existe: ' + href);
+  });
 });
 
 t('padrão é o comparativo (links antigos abrem na tela de hoje)', function () {
