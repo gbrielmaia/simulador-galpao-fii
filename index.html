@@ -155,7 +155,6 @@ nav.visoes button:active{transform:none}
     <section class="card" id="card-mx" data-visoes="spe fii comp">
       <div class="sens" role="group" aria-label="Estudo de sensibilidade">
         <button type="button" data-sens="yield" aria-pressed="true">Yield</button>
-        <button type="button" data-sens="espaco" aria-pressed="false">Espaço p/ fee</button>
         <button type="button" data-sens="m2" aria-pressed="false">Custo/m²</button>
         <button type="button" data-sens="cap" aria-pressed="false">Cap bruto</button>
         <button type="button" data-sens="tir" aria-pressed="false">TIR a.a.</button>
@@ -307,7 +306,7 @@ function markChanged(){
 
 // ---------- link compartilhável (#visao=spe|fii|comp & premissas alteradas)
 var VISOES = ['spe','fii','comp'], visao = 'comp';
-var ESTUDOS = ['yield','espaco','m2','cap','tir','moic'], sens = 'yield';
+var ESTUDOS = ['yield','m2','cap','tir','moic'], sens = 'yield';
 function readHash(){
   var s = {}; Object.keys(D).forEach(function(k){ s[k] = D[k]; });
   visao = 'comp'; sens = 'yield';
@@ -348,7 +347,6 @@ function sinal(x){ return x < 0 ? '−' : ''; }
 var FMT = {
   pct: function(v){ return sinal(v) + nf2.format(Math.abs(v)*100) + '%'; },
   pp:  function(v){ return sinal(v) + nf2.format(Math.abs(v)*100); },
-  mi:  function(v){ return sinal(v) + nf1.format(Math.abs(v)/1e6); },
   n0:  function(v){ return sinal(v) + nf0.format(Math.abs(v)); },
   x:   function(v){ return nf2.format(v) + 'x'; }
 };
@@ -364,8 +362,6 @@ var EIXOS = {
 var SENS = {
   yield:  { nome:'yield líquido on cost', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
             v:function(x, k){ return k === 'spe' ? x.spe.yield : x.yieldFII; } },
-  espaco: { nome:'espaço para fee até a meta', un:'R$ mi', eixos:['aluguel','obra'], fmt:'mi', dfmt:'mi', cor:true,
-            v:function(x, k){ return k === 'spe' ? x.spe.espaco : x.espaco; } },
   m2:     { nome:'custo por m² do investidor', un:'R$/m² de ABL', eixos:['terreno','obra'], fmt:'n0', dfmt:'n0',
             v:function(x, k){ return k === 'spe' ? x.spe.custoM2 : x.custoM2; } },
   cap:    { nome:'cap rate bruto', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
@@ -383,8 +379,8 @@ function renderSens(r, s){
   });
   var pendente = E.soFII && visao !== 'fii', dif = visao === 'comp';
   var veic = visao === 'spe' ? 'spe' : 'fii';
-  var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (sens === 'yield' || sens === 'espaco' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[visao];
-  var un = (sens === 'espaco' || sens === 'm2') ? ' (' + E.un + ')' : '';
+  var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (sens === 'yield' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[visao];
+  var un = sens === 'm2' ? ' (' + E.un + ')' : '';
   document.getElementById('h-mx').textContent = 'Sensibilidade — ' + E.nome + quem + (dif && !pendente ? ', SPE − FII (' + E.un + ')' : un);
   document.getElementById('mx-aviso').hidden = !pendente;
   document.getElementById('mx-wrap').hidden = pendente;

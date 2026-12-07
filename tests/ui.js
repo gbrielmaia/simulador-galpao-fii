@@ -95,11 +95,12 @@ t('visão SPE x FII — tabelas lado a lado, abertura em duas colunas, matriz da
   assert.ok(visivel(h, 'g-taxas') && visivel(h, 'g-spe'), 'premissas dos dois veículos');
 });
 
-t('botões de sensibilidade — seis estudos, yield por padrão', function () {
+t('botões de sensibilidade — cinco estudos, sem espaço p/ fee, yield por padrão', function () {
   var m = H.fii.match(/<section[^>]*id="card-mx"[\s\S]*?<\/section>/)[0];
-  ['yield', 'espaco', 'm2', 'cap', 'tir', 'moic'].forEach(function (s) {
+  ['yield', 'm2', 'cap', 'tir', 'moic'].forEach(function (s) {
     assert.ok(new RegExp('data-sens="' + s + '"').test(m), 'botão ' + s);
   });
+  assert.ok(!/data-sens="espaco"/.test(m), 'sem botão de espaço p/ fee');
   assert.strictEqual(sensAtivo(H.fii), 'yield');
   assert.strictEqual(sensAtivo(H.antigo), 'yield');
   assert.strictEqual(base(H.fii), '9,12%', 'yield do fundo no centro');
@@ -119,9 +120,9 @@ t('SPE em TIR — aviso da regra da venda, sem matriz', function () {
   assert.ok(!visivel(H.fii, 'mx-aviso') && visivel(H.fii, 'mx-wrap'), 'FII sem aviso');
 });
 
-t('comparativo em espaço p/ fee — diferença em R$ mi', function () {
-  assert.strictEqual(sensAtivo(H.compEsp), 'espaco');
-  assert.strictEqual(base(H.compEsp), '−1,9', 'SPE − FII no espaço (R$ mi)');
+t('link antigo com sens=espaco abre em yield', function () {
+  assert.strictEqual(sensAtivo(H.compEsp), 'yield');
+  assert.strictEqual(base(H.compEsp), '−0,09', 'diferença de yield no comparativo');
 });
 
 t('TIR inexistente não vira 0,00% — subtítulo e célula dizem "sem TIR"', function () {

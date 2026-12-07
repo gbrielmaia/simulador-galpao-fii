@@ -5,7 +5,7 @@ capital integralizado, cap rate bruto, yield líquido do investidor, espaço par
 
 Três visões, no seletor do cabeçalho: **SPE**, **FII** e **SPE x FII** (comparativo). A SPE tem capital próprio: o mesmo fluxo mensal do fundo, sem as taxas do fundo, com contabilidade, auditoria e os tributos do presumido sobre o aluguel bruto; nos meses do corretor, ele recebe o aluguel líquido desses tributos.
 
-Sensibilidade com seis estudos nos botões acima da matriz: yield, espaço para fee, custo por m² do investidor, cap rate bruto, TIR real e MOIC. TIR e MOIC vêm da venda portada da planilha (dezembro do ano da venda; aluguel dos 12 meses seguintes ÷ cap de saída, menos o custo de venda) e, por ora, só no FII: a tributação da venda na SPE ainda não tem regra definida. No comparativo, cada célula é a SPE menos o FII.
+Sensibilidade com cinco estudos nos botões acima da matriz: yield, custo por m² do investidor, cap rate bruto, TIR real e MOIC (o espaço para fee fica só nas tabelas). TIR e MOIC vêm da venda portada da planilha (dezembro do ano da venda; aluguel dos 12 meses seguintes ÷ cap de saída, menos o custo de venda) e, por ora, só no FII: a tributação da venda na SPE ainda não tem regra definida. No comparativo, cada célula é a SPE menos o FII.
 
 - `engine.js` — motor de cálculo (fluxo mensal até o fim do ano estabilizado).
 - `index.html` — interface; a visão e as premissas alteradas ficam no link (`#visao=spe&sens=tir&chave=valor`), para compartilhar o cenário.
