@@ -17,8 +17,9 @@ function soma(ab) {
   return Object.keys(ab).reduce(function (s, k) { return s + ab[k]; }, 0);
 }
 
-// A paridade é com a planilha: as cinco premissas em que o caso-base do site difere dela ficam fixadas aqui.
-var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, consultoria: 0.01, participacao: 0.9 };
+// A paridade é com a planilha: as premissas em que o caso-base do site difere dela ficam fixadas aqui
+// (a participação de 90% voltou a ser igual à da planilha e fica só para registro).
+var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, adm: 0.0013, consultoria: 0.01, participacao: 0.9 };
 function sim(x) {
   var o = {}, k;
   for (k in PLANILHA) o[k] = PLANILHA[k];
@@ -28,16 +29,17 @@ function sim(x) {
 
 var base = sim({});
 
-t('caso_base_do_site — as cinco premissas do link de 07/12 e os números que elas dão', function () {
+t('caso_base_do_site — premissas do link de 07/12, com administração 0,20%, gestão 0,65% e participação 90%', function () {
   var D = E.DEFAULTS;
   assert.strictEqual(D.custoObra, 2167);
   assert.strictEqual(D.feeDev, 0);
-  assert.strictEqual(D.gestao, 0.006);
+  assert.strictEqual(D.gestao, 0.0065);
+  assert.strictEqual(D.adm, 0.002);
   assert.strictEqual(D.consultoria, 0);
-  assert.strictEqual(D.participacao, 0.91);
+  assert.strictEqual(D.participacao, 0.9);
   var r = E.simulate({});
-  perto(r.capital, 91.03e6, 0.005e6, 'capital');
-  perto(r.yieldFII, 0.1046, 0.00005, 'yield');
+  perto(r.capital, 91.06e6, 0.005e6, 'capital');
+  perto(r.yieldFII, 0.1029, 0.00005, 'yield');
   perto(r.custoM2, 2908, 0.5, 'custo por m²');
 });
 

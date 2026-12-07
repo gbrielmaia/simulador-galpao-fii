@@ -2,7 +2,7 @@
 // Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
 // depois a conta do ano estabilizado e a comparação FUNDO × SPE.
 // O caso-base do site (DEFAULTS) difere da planilha em cinco premissas (obra, fee de desenvolvimento,
-// gestão, consultoria e participação); os testes de paridade rodam com as premissas da planilha.
+// gestão, administração e consultoria); os testes de paridade rodam com as premissas da planilha.
 (function (root) {
   'use strict';
 
@@ -33,14 +33,14 @@
     corretagem: 1,           // nº de aluguéis ao corretor
     defasagem: 1,            // meses entre faturar e receber
     // fundo
-    gestao: 0.006, gestaoMin: 18000,   // planilha: 0,3%
-    adm: 0.0013, admMin: 15000,
+    gestao: 0.0065, gestaoMin: 18000,  // planilha: 0,3%
+    adm: 0.002, admMin: 15000,         // planilha: 0,13%
     consultoria: 0,                    // planilha: 1%
     auditoria: 40000, laudo: 20000,
     estrGestora: 0, estrAdm: 50000, legais: 500000,
     caixaMin: 300000,
     meta: 0.105,
-    participacao: 0.91,      // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar (planilha: 90%)
+    participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar
     // venda (TIR e MOIC do FII) — PREMISSAS seção 4 da planilha
     anoVenda: 6,             // ano do fundo (1 = o ano de início); a venda cai em dezembro
     capSaida: 0.09,          // sobre o aluguel recebido nos 12 meses seguintes à venda
