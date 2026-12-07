@@ -39,6 +39,10 @@
     caixaMin: 300000,
     meta: 0.105,
     participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar
+    // venda (TIR e MOIC do FII) — PREMISSAS seção 4 da planilha
+    anoVenda: 6,             // ano do fundo (1 = o ano de início); a venda cai em dezembro
+    capSaida: 0.09,          // sobre o aluguel recebido nos 12 meses seguintes à venda
+    custoVenda: 0.025,       // % do preço
     // SPE
     speRepasse: 0, spePresuncao: 0.32, speAcrescimo: 0.2, speLimAcrescimo: 5000000,
     speIrpj: 0.15, speAdicional: 0.10, speLimAdicional: 240000, speCsll: 0.09,
@@ -51,6 +55,17 @@
     return v;
   }
   function round2(x) { return Math.round(x * 100) / 100; }
+  // TIR mensal de um fluxo mês a mês (bissecção); null sem troca de sinal
+  function tirMensal(cf) {
+    function vpl(r) { var s = 0, d = 1; for (var i = 0; i < cf.length; i++) { s += cf[i] / d; d *= (1 + r); } return s; }
+    var lo = -0.99, hi = 1, flo = vpl(lo), fhi = vpl(hi);
+    if (!(flo * fhi < 0)) return null;
+    for (var it = 0; it < 200 && hi - lo > 1e-16; it++) {
+      var mid = (lo + hi) / 2, fm = vpl(mid);
+      if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else { hi = mid; }
+    }
+    return (lo + hi) / 2;
+  }
   // IRPJ + CSLL do lucro presumido sobre um ano de receita R (com o IBS/CBS do ano, negativo), em valor positivo
   function irCsllAnual(p, R, ibs) {
     var liq = Math.max(0, R + ibs);
@@ -77,19 +92,27 @@
     var recvStart = rentStart + Math.round(p.defasagem);       // primeiro mês recebido
     var stabStart = entrega + Math.round(p.carencia) + Math.ceil(p.corretagem) + Math.round(p.defasagem);
     var stabEnd = stabStart + 11;
+    // venda (só no FII): dezembro do ano da venda; vale só se cair depois do ano estabilizado (trava da planilha)
+    var anoV = Math.round(p.anoVenda);
+    var idxVenda = (y0 + anoV - 1) * 12 + 12;
+    var vendaOk = anoV >= 1 && idxVenda > stabEnd && p.capSaida > 0;
 
     // Fluxo mensal de um veículo, do início do fundo ao fim do ano estabilizado. Mesma obra, mesma regra de
     // chamada (caixa mínimo) e de distribuição nos dois veículos.
     //   'fii': taxas do fundo (gestão, administração, consultoria, auditoria, laudo, CVM, ANBIMA) e estruturações.
     //   'spe': sem taxas de fundo; contabilidade todo mês, auditoria em dezembro e tributos do presumido sobre o
     //          aluguel bruto recebido. Nos meses do corretor ele recebe o aluguel líquido desses tributos.
+    // No FII com venda válida, o fluxo segue até o mês da venda só para a TIR e o MOIC: capital, abertura e ano
+    // estabilizado continuam contados até o fim do ano estabilizado.
     function fluxo(veiculo) {
       var fii = veiculo === 'fii';
       var caixa = 0, pl = 0, chamadas = 0, ultimaChamada = null;
       var stab = { receita: 0, iptu: 0, gestao: 0, adm: 0, consultoria: 0, auditoria: 0, cvm: 0, anbima: 0 };
       var mensal = [];
+      var comVenda = fii && vendaOk, fim = comVenda ? idxVenda : stabEnd;
+      var inv = [], chamadasTot = 0, recebeInv = 0, venda = 0, custoV = 0;
 
-      for (var idx = idx0; idx <= stabEnd; idx++) {
+      for (var idx = idx0; idx <= fim; idx++) {
         var year = Math.floor((idx - 1) / 12), month = ((idx - 1) % 12) + 1;
         var opera = 1;
         // receita
@@ -128,10 +151,28 @@
         var resultado = receita + tributos + iptu + taxas + custos;
         var estr = (idx === idx0) ? (fii ? p.estrGestora + p.estrAdm + p.legais : p.legais) : 0;
         var fcl = resultado - estr - (terreno + itbi + obra + fee);
+        if (comVenda && idx === idxVenda) {
+          // valor = aluguel recebido nos 12 meses seguintes (− IPTU) ÷ cap de saída; o custo de venda sai do preço
+          var res12 = 0;
+          for (var j = idxVenda + 1; j <= idxVenda + 12; j++) {
+            var rc = (j >= recvStart) ? aluguelMes : 0;
+            var fr = (j >= recvStart) ? Math.min(1, Math.max(0, p.corretagem - (j - recvStart))) : 0;
+            res12 += rc - rc * fr - ((j < entrega) ? p.terreno * p.iptuTerreno / 12 : 0);
+          }
+          venda = res12 / p.capSaida;
+          custoV = -venda * p.custoVenda;
+          fcl += venda + custoV;
+        }
         var chamada = opera * round2(Math.max(0, p.caixaMin - (caixa + fcl)));
         var fator = (caixa + 1 >= p.caixaMin) ? 1 : 0.95;
         var dist = Math.max(0, Math.min(fator * resultado, caixa + fcl + chamada - p.caixaMin));
-        caixa = caixa + fcl + chamada - dist;
+        var liq = (comVenda && idx === idxVenda) ? Math.max(0, caixa + fcl + chamada - dist) : 0;  // todo o caixa aos cotistas
+        caixa = caixa + fcl + chamada - dist - liq;
+
+        chamadasTot += chamada;
+        recebeInv += dist + liq;
+        inv.push(-chamada + p.participacao * (dist + liq));
+        if (idx > stabEnd) { pl += chamada; continue; }   // depois do ano estabilizado, só TIR e MOIC
 
         if (chamada > 0) {
           ultimaChamada = idx;
@@ -159,7 +200,13 @@
         ab[despesas] -= (r.iptu + r.taxas + r.custos + r.tributos); ab.aluguelDist -= (r.receita - r.dist);
         if (r.idx === ult) ab.caixaFim = r.caixa;
       });
-      return { capital: chamadas, abertura: ab, ult: ult, stab: stab, mensal: mensal };
+      var saida = null;
+      if (comVenda) {
+        var tm = tirMensal(inv);
+        saida = { idx: idxVenda, valor: venda, custo: custoV, tir: tm === null ? null : Math.pow(1 + tm, 12) - 1,
+          moic: chamadasTot > 0 ? p.participacao * recebeInv / chamadasTot : 0 };
+      }
+      return { capital: chamadas, abertura: ab, ult: ult, stab: stab, mensal: mensal, venda: saida };
     }
 
     var F = fluxo('fii'), S = fluxo('spe');
@@ -222,6 +269,9 @@
       custoM2: p.abl > 0 ? K / p.abl : 0,
       spe: spe(anoStab),
       spe2033: spe(2033),
+      // TIR real e MOIC do investidor no FII; null se a venda não cai depois do ano estabilizado
+      venda: F.venda ? { mes: ym(F.venda.idx), valor: F.venda.valor, custo: F.venda.custo, tir: F.venda.tir,
+        moic: F.venda.moic } : null,
       mensal: F.mensal,
       mensalSPE: S.mensal
     };

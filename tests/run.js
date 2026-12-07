@@ -65,5 +65,39 @@ t('spe_sem_taxas_de_fundo — taxas de fundo zeradas no fluxo da SPE', function 
   perto(base.aberturaSPE.estruturacao, base.p.legais, 1e-9, 'estruturação da SPE = custos legais');
 });
 
+t('paridade_tir_moic — venda no ano 6, cap 9%, custo 2,5% (INDICADORES B22, B24, B49)', function () {
+  assert.ok(base.venda, 'venda ausente');
+  perto(base.venda.valor, 125232000, 0.01, 'valor de venda');
+  perto(base.venda.custo, -3130800, 0.01, 'custo de venda');
+  perto(base.venda.tir, 0.10056254031835565, 1e-9, 'TIR real');
+  perto(base.venda.moic, 1.5780791150834756, 1e-9, 'MOIC');
+  assert.deepStrictEqual(base.venda.mes, { y: 2032, m: 12 });
+});
+
+t('venda_invalida_sem_tir — venda dentro ou antes do ano estabilizado não tem TIR', function () {
+  assert.strictEqual(E.simulate({ anoVenda: 2 }).venda, null);
+  assert.strictEqual(E.simulate({ anoVenda: 0 }).venda, null);
+  assert.ok(E.simulate({ anoVenda: 3 }).venda, 'ano 3 (dez/29) cai depois do estabilizado (mar/29)');
+});
+
+t('fii_inalterado_com_venda — capital, abertura e ano estabilizado não dependem da venda', function () {
+  [2, 6, 9].forEach(function (a) {
+    [{}, { vacancia: 0.97 }].forEach(function (x) {
+      var inp = { anoVenda: a }; for (var k in x) inp[k] = x[k];
+      var r = E.simulate(inp), r0 = E.simulate(x);
+      assert.strictEqual(r.capital, r0.capital);
+      assert.strictEqual(r.yieldFII, r0.yieldFII);
+      assert.strictEqual(r.espaco, r0.espaco);
+      assert.deepStrictEqual(r.abertura, r0.abertura);
+      assert.strictEqual(r.capitalSPE, r0.capitalSPE);
+    });
+  });
+});
+
+t('tir_monotona_no_cap — cap de saída maior, TIR menor', function () {
+  var a = E.simulate({ capSaida: 0.08 }).venda.tir, b = E.simulate({ capSaida: 0.10 }).venda.tir;
+  assert.ok(a > base.venda.tir && base.venda.tir > b, a + ' > ' + base.venda.tir + ' > ' + b);
+});
+
 console.log('\n' + (total - falhas) + '/' + total + ' passaram');
 process.exit(falhas ? 1 : 0);
