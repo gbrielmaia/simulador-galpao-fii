@@ -17,16 +17,41 @@ var n = 0;
 var CALCO = "<script>(function () { var o = history.replaceState.bind(history);"
   + " history.replaceState = function (s, t, u) { o(s, t, typeof u === 'string' && u.charAt(0) === '#' ? location.pathname + u"
   + " : (u === location.pathname + location.search ? location.pathname : u)); }; })();</script>";
-function pagina(hash, script) {
+function url(f) { return 'file:///' + f.replace(/\\/g, '/'); }
+function copia(script) {
   var html = original.replace('<head>', '<head><base href="' + baseHref + '">' + CALCO)
     .replace('</body>', '<script>' + script + '</script></body>');
   var f = path.join(tmp, 'p' + (n++) + '.html');
   fs.writeFileSync(f, html);
+  return f;
+}
+function chrome(alvo) {
   var perfil = fs.mkdtempSync(path.join(tmp, 'perfil-'));
-  return cp.execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
-    '--allow-file-access-from-files', '--user-data-dir=' + perfil, '--virtual-time-budget=8000', '--window-size=1280,900',
-    '--dump-dom', 'file:///' + f.replace(/\\/g, '/') + hash],
-    { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    return cp.execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+      '--allow-file-access-from-files', '--user-data-dir=' + perfil, '--virtual-time-budget=8000', '--window-size=1280,900',
+      '--dump-dom', alvo], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  } finally { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+function pagina(hash, script) { return chrome(url(copia(script)) + hash); }
+// a página dentro de iframes de larguras dadas (o headless não desce a janela abaixo de ~484 px); cada iframe manda
+// a medida do cabeçalho do painel por postMessage
+var MEDE = "window.addEventListener('load', function () { setTimeout(function () {"
+  + "  var a = document.getElementById('inputs').getBoundingClientRect(), h = document.querySelector('.inputs-head');"
+  + "  var t = document.querySelector('.inputs-head h2').getBoundingClientRect();"
+  + "  var bs = [].map.call(document.querySelectorAll('.btns button'), function (b) { var r = b.getBoundingClientRect();"
+  + "    return { top: Math.round(r.top), h: Math.round(r.height), l: Math.round(r.left), r: Math.round(r.right) }; });"
+  + "  parent.postMessage(JSON.stringify({ w: innerWidth, aL: Math.round(a.left), aR: Math.round(a.right), sw: h.scrollWidth, cw: h.clientWidth,"
+  + "    tTop: Math.round(t.top), tH: Math.round(t.height), bs: bs }), '*');"
+  + "}, 300); });";
+function larguras(ws) {
+  var f = copia(MEDE);
+  var html = '<!DOCTYPE html><html><body style="margin:0"><pre id="teste-pdf"></pre>'
+    + ws.map(function (w) { return '<iframe style="width:' + w + 'px;height:700px;border:0;display:block" src="' + url(f) + '"></iframe>'; }).join('')
+    + '<script>window.addEventListener("message", function (e) { document.getElementById("teste-pdf").textContent += e.data + "\\n"; });</script></body></html>';
+  var o = path.join(tmp, 'p' + (n++) + '.html');
+  fs.writeFileSync(o, html);
+  return saida(chrome(url(o))).trim().split('\n').filter(Boolean).map(function (l) { return JSON.parse(l); });
 }
 function saida(dom) {
   var m = dom.match(/<pre id="teste-pdf">([^<]*)<\/pre>/);
@@ -68,6 +93,36 @@ var FALHA = "window.addEventListener('load', function () {"
   + "  setTimeout(function () { var pre = document.createElement('pre'); pre.id = 'teste-pdf';"
   + "    pre.textContent = JSON.stringify({ toast: document.getElementById('toast').textContent, disabled: b.disabled });"
   + "    document.body.appendChild(pre); }, 3000);"
+  + "});";
+
+function grava(obj) { return "var pre = document.createElement('pre'); pre.id = 'teste-pdf'; pre.textContent = JSON.stringify(" + obj + "); document.body.appendChild(pre);"; }
+// clica em Baixar PDF e troca de visão no mesmo instante (antes de a biblioteca carregar)
+var CORRIDA = "window.addEventListener('load', function () {"
+  + "  var orig = SimPDF.gerar; SimPDF.gerar = function (ctx) { var p = orig(ctx, { salvar: false });"
+  + "    p.then(function (r) { var m = r.modelo; " + grava("{ visao: m.visaoRotulo, kpi: m.kpis[0].rotulo, bloco: m.blocos[0].titulo, nome: r.nome }") + " },"
+  + "      function (e) { " + grava("{ erro: String(e) }") + " }); return p; };"
+  + "  document.getElementById('pdf').click();"
+  + "  document.querySelector('nav.visoes button[data-visao=\"spe\"]').click();"
+  + "});";
+// o recálculo do clique lança erro
+var RENDER_LANCA = "window.addEventListener('load', function () {"
+  + "  Engine.simulate = function () { throw new Error('teste'); };"
+  + "  var b = document.getElementById('pdf'); try { b.click(); } catch (e) {}"
+  + "  setTimeout(function () { " + grava("{ toast: document.getElementById('toast').textContent, disabled: b.disabled }") + " }, 500);"
+  + "});";
+// a geração falha 1,5 s depois do clique: o aviso de erro tem de continuar visível um tempo
+var TOAST = "window.addEventListener('load', function () {"
+  + "  SimPDF.gerar = function () { return new Promise(function (ok, falha) { setTimeout(function () { falha(new Error('x')); }, 1500); }); };"
+  + "  document.getElementById('pdf').click();"
+  + "  setTimeout(function () { var el = document.getElementById('toast');"
+  + "    " + grava("{ toast: el.textContent, on: el.classList.contains('on') }") + " }, 2300);"
+  + "});";
+// falha de carga e nova tentativa com o caminho certo
+var RETENTA = "window.addEventListener('load', function () {"
+  + "  var c = SimPDF._caminhos, certo = c.jspdf; c.jspdf = 'vendor/nao-existe.js';"
+  + "  SimPDF.gerar(Simulador.contextoPDF(), { salvar: false }).then(function () { " + grava("{ erro: 'a 1a tentativa devia falhar' }") + " },"
+  + "    function () { c.jspdf = certo; return SimPDF.gerar(Simulador.contextoPDF(), { salvar: false }).then(function (r) {"
+  + "      " + grava("{ ok: true, paginas: r.doc.getNumberOfPages() }") + " }, function (e) { " + grava("{ erro: String(e) }") + " }); });"
   + "});";
 
 var falhas = 0, total = 0;
@@ -179,5 +234,47 @@ t('falha_de_carga — aviso e botão de volta', function () {
   assert.strictEqual(r.disabled, false);
 });
 
+t('corrida_de_visao — trocar de visão durante a carga não mistura o PDF', function () {
+  var r = JSON.parse(saida(pagina('#visao=fii', CORRIDA)));
+  assert.ok(!r.erro, r.erro);
+  assert.strictEqual(r.visao, 'FII');
+  assert.ok(/fundo/.test(r.kpi) && !/SPE/.test(r.kpi), 'indicador de outra visão: ' + r.kpi);
+  assert.strictEqual(r.bloco, 'Ano estabilizado — fundo (FII)');
+  assert.ok(/_fii_/.test(r.nome), r.nome);
+});
+
+// "Premissas" + três botões não cabem numa linha do painel (380 px menos a barra de rolagem do Windows): a fileira
+// de botões desce inteira para baixo do título; só a 320 px "Baixar PDF" vai para uma segunda fileira.
+t('cabecalho_do_painel — botões inteiros, sem quebrar o texto, dentro do painel', function () {
+  larguras([320, 375, 390, 1280]).forEach(function (m) {
+    var top = m.bs[0].top;
+    m.bs.forEach(function (b, i) {
+      assert.ok(b.h <= 32, m.w + ' px: botão ' + i + ' quebrou o texto (altura ' + b.h + ')');
+      if (m.w >= 375) assert.strictEqual(b.top, top, m.w + ' px: botões em linhas diferentes');
+      assert.ok(b.l >= m.aL && b.r <= m.aR, m.w + ' px: botão ' + i + ' passa da borda do painel');
+    });
+    assert.ok(m.sw <= m.cw, m.w + ' px: cabeçalho transborda (' + m.sw + ' > ' + m.cw + ')');
+  });
+});
+
+t('render_que_lanca — o botão não trava e o aviso aparece', function () {
+  var r = JSON.parse(saida(pagina('', RENDER_LANCA)));
+  assert.ok(/Não foi possível gerar o PDF/.test(r.toast), 'toast: ' + r.toast);
+  assert.strictEqual(r.disabled, false);
+});
+
+t('aviso_de_erro_visivel — o toast de "Gerando PDF…" não apaga o aviso de erro', function () {
+  var r = JSON.parse(saida(pagina('', TOAST)));
+  assert.ok(/Não foi possível gerar o PDF/.test(r.toast), 'toast: ' + r.toast);
+  assert.strictEqual(r.on, true, 'aviso de erro sumiu 0,8 s depois de aparecer');
+});
+
+t('nova_tentativa — depois de uma falha de carga, o próximo clique gera', function () {
+  var r = JSON.parse(saida(pagina('#visao=fii', RETENTA)));
+  assert.ok(!r.erro, r.erro);
+  assert.ok(r.ok && r.paginas >= 1);
+});
+
+fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 console.log('\n' + (total - falhas) + '/' + total + ' passaram');
 process.exit(falhas ? 1 : 0);

@@ -19,7 +19,7 @@
   // valor + unidade como texto corrido: "R$ 20.000.000", "0,6% a.a.", "1 mês", "ano 6", "sim"
   function valorComUnidade(v, u) {
     if (!u) return v;
-    if (u === '0 ou 1') return parseFloat(String(v).replace(',', '.')) ? 'sim' : 'não';
+    if (u === '0 ou 1') return v === '1' ? 'sim' : v === '0' ? 'não' : v;   // o motor usa a chave como multiplicador
     if (u === 'ano') return 'ano ' + v;
     if (/^R\$/.test(u)) return 'R$ ' + v + u.slice(2);
     if (u.charAt(0) === '%') return v + u;
@@ -250,8 +250,10 @@
   }
 
   function gerar(ctx, opts) {
+    // o modelo sai da tela no instante do clique: trocar de visão ou digitar durante a carga não mistura o PDF
+    var m = modelo(ctx);
     return carregar().then(function () {
-      var m = modelo(ctx), d = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
+      var d = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
       if (opts && opts.salvar === true) d.doc.save(nome);
       return { doc: d.doc, nome: nome, modelo: m, layout: d.layout };
     });

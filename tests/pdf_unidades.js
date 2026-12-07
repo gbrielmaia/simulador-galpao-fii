@@ -37,6 +37,7 @@ t('ano da venda, chave 0 ou 1, m² e mês sem unidade', function () {
   v('6', 'ano', 'ano 6');
   v('0', '0 ou 1', 'não');
   v('1', '0 ou 1', 'sim');
+  v('0,5', '0 ou 1', '0,5');   // o motor usa a chave como multiplicador: fora de 0 e 1, sai o número
   v('31.308', 'm²', '31.308 m²');
   v('02/2027', '', '02/2027');
 });

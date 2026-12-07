@@ -34,9 +34,10 @@ main.wrap>*{min-width:0}
 /* painel de premissas */
 aside.inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--white);border:1px solid var(--rule);border-radius:6px}
 @media (max-width:900px){aside.inputs{position:static;max-height:none}}
-.inputs-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--white);z-index:2}
+.inputs-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--white);z-index:2}
 .inputs-head h2{font-family:var(--display);font-size:16px;margin:0;color:var(--ink)}
-.btns{display:flex;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{white-space:nowrap}
 button{font:600 12px var(--sans);letter-spacing:.04em;border:1px solid var(--ink);background:var(--white);color:var(--ink);padding:7px 10px;border-radius:4px;cursor:pointer}
 button.dark{background:var(--ink);color:var(--paper)}
 button:active{transform:translateY(1px)}
@@ -596,11 +597,18 @@ window.Simulador = { contextoPDF: contextoPDF };
 document.getElementById('pdf').addEventListener('click', function(){
   var b = this; if (b.disabled) return;
   b.disabled = true; toast('Gerando PDF…');
-  clearTimeout(timer); render();   // um recálculo pendente (digitação de menos de 120 ms) entra no PDF
-  var p; try { p = SimPDF.gerar(contextoPDF(), { salvar: true }); } catch (e) { p = Promise.reject(e); }
+  var p;
+  try {
+    clearTimeout(timer); render();   // um recálculo pendente (digitação de menos de 120 ms) entra no PDF
+    p = SimPDF.gerar(contextoPDF(), { salvar: true });
+  } catch (e) { p = Promise.reject(e); }
   Promise.resolve(p).then(null, function(){ toast('Não foi possível gerar o PDF'); }).then(function(){ b.disabled = false; });
 });
-function toast(t){ var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); setTimeout(function(){ el.classList.remove('on'); }, 1800); }
+var toastTimer = null;
+function toast(t){
+  var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 1800);
+}
 
 state = readHash(); fillInputs(); render();
 })();
