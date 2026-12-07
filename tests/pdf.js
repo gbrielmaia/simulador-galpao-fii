@@ -41,7 +41,7 @@ var GERA = "window.addEventListener('load', function () { setTimeout(function ()
   + "  function fim(t) { pre.textContent = t; document.body.appendChild(pre); }"
   + "  try { SimPDF.gerar(Simulador.contextoPDF(), { salvar: false }).then(function (r) {"
   + "    var b = document.querySelector('#t-mx td.base');"
-  + "    var o = { modelo: r.modelo, nome: r.nome, pdf: r.doc.output('datauristring'), base: b ? b.textContent : null };"
+  + "    var o = { modelo: r.modelo, nome: r.nome, layout: r.layout, pdf: r.doc.output('datauristring'), base: b ? b.textContent : null };"
   + "    fim(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));"
   + "  }, function (e) { fim('ERRO ' + e); }); } catch (e) { fim('ERRO ' + e); }"
   + "}, 300); });";
@@ -121,6 +121,16 @@ t('pdf_valido — começa com %PDF- e tem página', function () {
     var b = g(k).bytes.toString('latin1');
     assert.strictEqual(b.slice(0, 5), '%PDF-', k);
     assert.ok(/\/Type\s*\/Page[^s]/.test(b), k + ': sem página');
+  });
+});
+
+t('bloco_inteiro — título, tabela e legenda de cada bloco na mesma página', function () {
+  Object.keys(HASHES).forEach(function (k) {
+    var o = g(k);
+    assert.ok(Array.isArray(o.layout) && o.layout.length === o.modelo.blocos.length, k + ': layout ausente');
+    o.layout.forEach(function (b) {
+      assert.strictEqual(b.pagFim, b.pagIni, k + ': "' + b.titulo + '" começa na p. ' + b.pagIni + ' e termina na p. ' + b.pagFim);
+    });
   });
 });
 

@@ -16,6 +16,16 @@
   function nomeArquivo(visao, data) {
     return 'cenario-galpao-fii_' + ARQ[visao] + '_' + data.getFullYear() + '-' + dois(data.getMonth() + 1) + '-' + dois(data.getDate()) + '.pdf';
   }
+  // valor + unidade como texto corrido: "R$ 20.000.000", "0,6% a.a.", "1 mês", "ano 6", "sim"
+  function valorComUnidade(v, u) {
+    if (!u) return v;
+    if (u === '0 ou 1') return parseFloat(String(v).replace(',', '.')) ? 'sim' : 'não';
+    if (u === 'ano') return 'ano ' + v;
+    if (/^R\$/.test(u)) return 'R$ ' + v + u.slice(2);
+    if (u.charAt(0) === '%') return v + u;
+    if (v === '1') u = { meses: 'mês', 'aluguéis': 'aluguel' }[u] || u;
+    return v + ' ' + u;
+  }
   function txt(el) { return el ? el.textContent.replace(/ /g, ' ').replace(/\s+/g, ' ').trim() : ''; }
   function visivel(el) { for (; el && el !== D.body; el = el.parentNode) if (el.hidden) return false; return !!el; }
 
@@ -110,19 +120,19 @@
     y += 4; linha(M, y, PW - M, y, 0.4, COR.ink); y += 6;
 
     // indicadores: grade 3 × 2 com filetes
-    var cw = W / 3, ch = 20;
+    var cw = W / 3, ch = 18;
     m.kpis.forEach(function (k, i) {
       var x = M + (i % 3) * cw, yy = y + Math.floor(i / 3) * ch;
       fonte('HankenSemi', 'normal', 6.3, COR.mute);
-      doc.splitTextToSize(k.rotulo.toUpperCase(), cw - 6).slice(0, 2).forEach(function (l, j) { doc.text(l, x + 3, yy + 4.6 + j * 2.6); });
-      fonte('Syne', 'bold', 13, COR.ink); doc.text(k.valor, x + 3, yy + 13.4);
-      fonte('Hanken', 'normal', 7, COR.soft); doc.text(doc.splitTextToSize(k.detalhe, cw - 6)[0] || '', x + 3, yy + 17.6);
+      doc.splitTextToSize(k.rotulo.toUpperCase(), cw - 6).slice(0, 2).forEach(function (l, j) { doc.text(l, x + 3, yy + 4.3 + j * 2.5); });
+      fonte('Syne', 'bold', 13, COR.ink); doc.text(k.valor, x + 3, yy + 11.9);
+      fonte('Hanken', 'normal', 7, COR.soft); doc.text(doc.splitTextToSize(k.detalhe, cw - 6)[0] || '', x + 3, yy + 15.8);
     });
     var linhasK = Math.ceil(m.kpis.length / 3);
     doc.setLineWidth(0.2); doc.setDrawColor.apply(doc, COR.filete); doc.rect(M, y, W, linhasK * ch);
     for (var c = 1; c < 3; c++) doc.line(M + c * cw, y, M + c * cw, y + linhasK * ch);
     for (var r = 1; r < linhasK; r++) doc.line(M, y + r * ch, M + W, y + r * ch);
-    y += linhasK * ch + 8;
+    y += linhasK * ch + 7;
 
     // premissas: duas colunas de grupos, com o número de linhas mais parecido possível
     var alt = m.premissas.some(function (g) { return g.itens.some(function (i) { return i.alterada; }); });
@@ -130,7 +140,7 @@
     var corte = 0, melhor = Infinity, acc = 0;
     for (var k = 0; k <= tam.length; k++) { var dif = Math.abs(tot - 2 * acc); if (dif < melhor) { melhor = dif; corte = k; } acc += tam[k] || 0; }
     var colunas = [m.premissas.slice(0, corte), m.premissas.slice(corte)];
-    var est = Math.max.apply(null, colunas.map(function (gs) { return gs.reduce(function (a, g) { return a + 5.4 + 4.3 * g.itens.length; }, 0); }));
+    var est = Math.max.apply(null, colunas.map(function (gs) { return gs.reduce(function (a, g) { return a + 4.9 + 3.9 * g.itens.length; }, 0); }));
     y = cabe(y, 10 + est);
     fonte('Syne', 'bold', 10.5, COR.ink); doc.text('Premissas', M, y + 3.5);
     if (alt) { fonte('Hanken', 'normal', 7.5, COR.soft); doc.text('Em negrito, as premissas diferentes do caso-base do simulador.', PW - M, y + 3.5, { align: 'right' }); }
@@ -140,31 +150,36 @@
       var body = [];
       gs.forEach(function (g) {
         body.push([{ content: g.grupo.toUpperCase(), colSpan: 2,
-          styles: { font: 'HankenSemi', fontSize: 6.6, textColor: COR.ink, cellPadding: { top: 2.4, bottom: 0.9, left: 0, right: 0 }, lineWidth: 0 } }]);
+          styles: { font: 'HankenSemi', fontSize: 6.6, textColor: COR.ink, cellPadding: { top: 2.0, bottom: 0.7, left: 0, right: 0 }, lineWidth: 0 } }]);
         g.itens.forEach(function (it) {
           var st = it.alterada ? { fontStyle: 'bold', textColor: COR.ink } : {};
-          body.push([{ content: it.rotulo, styles: st }, { content: it.valor + (it.unidade ? ' ' + it.unidade : ''), styles: st }]);
+          body.push([{ content: it.rotulo, styles: st }, { content: valorComUnidade(it.valor, it.unidade), styles: st }]);
         });
       });
       doc.autoTable({ startY: y, margin: { left: M + ci * (pw + 8), right: PW - (M + ci * (pw + 8) + pw), top: TOPO2, bottom: PH - LIMITE },
         tableWidth: pw, body: body, theme: 'plain', showHead: false,
-        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: 7.5, textColor: COR.corpo, cellPadding: { top: 0.9, bottom: 0.9, left: 0, right: 0 },
+        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: 7.5, textColor: COR.corpo, cellPadding: { top: 0.7, bottom: 0.7, left: 0, right: 0 },
           lineColor: COR.paper2, lineWidth: { bottom: 0.1 }, overflow: 'linebreak' },
         columnStyles: { 1: { halign: 'right', cellWidth: 33 } } });
       fim = Math.max(fim, doc.lastAutoTable.finalY);
     });
     y = fim + 8;
 
-    // blocos da tela: título, subtítulo, tabela (ou aviso), legenda e nota
+    // blocos da tela: título, subtítulo, tabela (ou aviso), legenda e nota. Um bloco que cabe numa página
+    // inteira não se parte: se não cabe no que sobra desta, começa na próxima.
+    var layout = [];
     m.blocos.forEach(function (b) {
-      var subL = b.sub ? doc.splitTextToSize(b.sub, W).length : 0;
-      y = cabe(y, 5 + subL * 3.6 + 14);
+      var est = alturaBloco(b);
+      if (y + est > LIMITE && est <= LIMITE - TOPO2) { doc.addPage(); y = TOPO2; }
+      else y = cabe(y, 5.5 + linhasDe(b.sub, 7.5) * 3.6 + 14);
+      var pagIni = doc.getCurrentPageInfo().pageNumber;
       fonte('Syne', 'bold', 10.5, COR.ink); doc.text(b.titulo, M, y + 3.5); y += 5.5;
       if (b.sub) y = paragrafo(b.sub, y, 7.5, COR.soft) + 1.5;
       if (b.tabela) y = tabelaPDF(b.tabela, y) + 2;
       if (b.aviso) y = paragrafo(b.aviso, y, 8, COR.corpo) + 1;
       if (b.legenda.length) y = legenda(b.legenda, y);
       if (b.nota) y = paragrafo(b.nota, y + 1, 7, COR.mute);
+      layout.push({ titulo: b.titulo, pagIni: pagIni, pagFim: doc.getCurrentPageInfo().pageNumber });
       y += 7;
     });
     y = paragrafo(m.notaMetodo, y, 6.8, COR.mute);
@@ -178,8 +193,18 @@
       doc.text('Não é oferta nem recomendação de investimento.', M, PH - 8);
       doc.text('p. ' + p + '/' + n, PW - M, PH - 8, { align: 'right' });
     }
-    return doc;
+    return { doc: doc, layout: layout };
 
+    // altura estimada (mm), com folga: linha de tabela ~4,7 mm medida no PDF; parágrafo pela quebra real do texto
+    function linhasDe(texto, tam) { if (!texto) return 0; fonte('Hanken', 'normal', tam, COR.corpo); return doc.splitTextToSize(texto, W).length; }
+    function alturaBloco(b) {
+      var h = 5.5 + (b.sub ? linhasDe(b.sub, 7.5) * 3.6 + 1.5 : 0);
+      if (b.tabela) h += (b.tabela.cabecalho ? 5.6 : 0) + b.tabela.linhas.length * 5.0 + 2;
+      if (b.aviso) h += linhasDe(b.aviso, 8) * 3.85 + 1;
+      if (b.legenda.length) h += 5.5;
+      if (b.nota) h += 1 + linhasDe(b.nota, 7) * 3.35;
+      return h;
+    }
     function tabelaPDF(t, y0) {
       var mx = t.linhas.some(function (l) { return l.marcas.some(function (mc) { return /\b(ok|mid|base)\b/.test(mc); }); })
         || (t.cabecalho && /×/.test(t.cabecalho[0] || ''));
@@ -187,7 +212,7 @@
       doc.autoTable({ startY: y0, margin: { left: M, right: M, top: TOPO2, bottom: PH - LIMITE }, theme: 'plain',
         head: t.cabecalho ? [t.cabecalho.map(function (h) { return h.toUpperCase(); })] : undefined, body: body,
         showHead: 'everyPage', rowPageBreak: 'avoid',
-        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: 7.5, textColor: COR.corpo, cellPadding: { top: 1.1, bottom: 1.1, left: 1.5, right: 1.5 },
+        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: 7.5, textColor: COR.corpo, cellPadding: { top: 0.9, bottom: 0.9, left: 1.5, right: 1.5 },
           lineColor: COR.paper2, lineWidth: { bottom: 0.1 }, halign: mx ? 'center' : 'right', valign: 'middle' },
         headStyles: { font: 'HankenSemi', fontStyle: 'normal', fontSize: 6.3, textColor: COR.mute, lineColor: COR.ink, lineWidth: { bottom: 0.35 }, valign: 'bottom' },
         columnStyles: { 0: { halign: mx ? 'center' : 'left', cellWidth: mx ? 26 : 'auto' } },
@@ -197,7 +222,7 @@
           if (l.classe === 'tot') { s.fontStyle = 'bold'; s.textColor = COR.ink; s.lineWidth = { top: 0.15, bottom: 0.1 }; s.lineColor = COR.filete; }
           if (l.classe === 'hl') { s.fontStyle = 'bold'; s.textColor = COR.ink; s.fillColor = COR.destaque; s.fontSize = 8; }
           if (l.classe === 'sub') { s.textColor = COR.soft; s.fontSize = 7; }
-          if (l.recuo && h.column.index === 0) s.cellPadding = { top: 1.1, bottom: 1.1, left: 5, right: 1.5 };
+          if (l.recuo && h.column.index === 0) s.cellPadding = { top: 0.9, bottom: 0.9, left: 5, right: 1.5 };
           if (mx && h.column.index === 0) s.fontStyle = 'bold';
           if (/\bok\b/.test(mc)) { s.fillColor = COR.ink; s.textColor = COR.branco; }
           if (/\bmid\b/.test(mc)) s.fillColor = COR.paper2;
@@ -226,13 +251,14 @@
 
   function gerar(ctx, opts) {
     return carregar().then(function () {
-      var m = modelo(ctx), doc = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
-      if (opts && opts.salvar === true) doc.save(nome);
-      return { doc: doc, nome: nome, modelo: m };
+      var m = modelo(ctx), d = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
+      if (opts && opts.salvar === true) d.doc.save(nome);
+      return { doc: d.doc, nome: nome, modelo: m, layout: d.layout };
     });
   }
 
-  var SimPDF = { modelo: modelo, nomeArquivo: nomeArquivo, gerar: gerar,
+  var SimPDF = { modelo: modelo, nomeArquivo: nomeArquivo, valorComUnidade: valorComUnidade, gerar: gerar,
     _caminhos: { jspdf: 'vendor/jspdf.umd.min.js', autotable: 'vendor/jspdf.plugin.autotable.min.js', recursos: 'assets/pdf-recursos.js' } };
-  root.SimPDF = SimPDF;
+  if (typeof module !== 'undefined' && module.exports) module.exports = SimPDF;
+  else root.SimPDF = SimPDF;
 })(this);
