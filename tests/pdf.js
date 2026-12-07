@@ -66,7 +66,8 @@ var GERA = "window.addEventListener('load', function () { setTimeout(function ()
   + "  function fim(t) { pre.textContent = t; document.body.appendChild(pre); }"
   + "  try { SimPDF.gerar(Simulador.contextoPDF(), { salvar: false }).then(function (r) {"
   + "    var b = document.querySelector('#t-mx td.base');"
-  + "    var o = { modelo: r.modelo, nome: r.nome, layout: r.layout, pdf: r.doc.output('datauristring'), base: b ? b.textContent : null };"
+  + "    var o = { modelo: r.modelo, nome: r.nome, layout: r.layout, pdf: r.doc.output('datauristring'), base: b ? b.textContent : null,"
+  + "      hero: document.querySelector('#kpis .kpi.hero .v').textContent, telaKpis: document.querySelectorAll('#kpis .kpi').length };"
   + "    fim(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));"
   + "  }, function (e) { fim('ERRO ' + e); }); } catch (e) { fim('ERRO ' + e); }"
   + "}, 300); });";
@@ -150,8 +151,9 @@ t('visao_fii — nome, indicadores, premissas da visão e blocos da tela', funct
   var o = g('fii'), m = o.modelo;
   assert.ok(/^cenario-galpao-fii_fii_\d{4}-\d{2}-\d{2}\.pdf$/.test(o.nome), 'nome: ' + o.nome);
   assert.strictEqual(m.visaoRotulo, 'FII');
-  assert.strictEqual(m.kpis.length, 6);
-  assert.strictEqual(m.kpis[0].valor, '10,46%');
+  assert.strictEqual(m.kpis.length, 5, 'cinco indicadores: a tela tem seis, sai o espaço para fee');
+  assert.strictEqual(o.telaKpis, 6, 'a tela continua com seis');
+  assert.strictEqual(m.kpis[0].valor, o.hero, 'yield do PDF igual ao destaque da tela');
   assert.deepStrictEqual(m.premissas.map(function (gr) { return gr.grupo; }),
     ['Imóvel e obra', 'Locação', 'Taxas do fundo', 'Investidor', 'Venda — TIR e MOIC']);
   assert.ok(!itens(m).some(function (i) { return i.alterada; }), 'nenhuma premissa alterada no caso-base');
@@ -186,6 +188,14 @@ t('bloco_inteiro — título, tabela e legenda de cada bloco na mesma página', 
     o.layout.forEach(function (b) {
       assert.strictEqual(b.pagFim, b.pagIni, k + ': "' + b.titulo + '" começa na p. ' + b.pagIni + ' e termina na p. ' + b.pagFim);
     });
+  });
+});
+
+t('sem_espaco_no_kpi — o indicador de espaço para fee fica só na tela', function () {
+  Object.keys(HASHES).forEach(function (k) {
+    var ks = g(k).modelo.kpis;
+    assert.strictEqual(ks.length, 5, k + ': ' + ks.length + ' indicadores');
+    assert.ok(!ks.some(function (x) { return /espaço para fee/i.test(x.rotulo) || /espaço/i.test(x.detalhe); }), k + ': espaço para fee nos indicadores');
   });
 });
 

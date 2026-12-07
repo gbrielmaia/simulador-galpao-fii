@@ -62,7 +62,10 @@
       data: dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear(),
       eyebrow: txt(D.querySelector('header .eyebrow')),
       titulo: txt(D.querySelector('header h1')),
-      kpis: [].map.call(D.querySelectorAll('#kpis .kpi'), function (k) {
+      // o indicador de espaço para fee até a meta fica só na tela (o valor segue na tabela da meta)
+      kpis: [].filter.call(D.querySelectorAll('#kpis .kpi'), function (k) {
+        return !/^Espaço para fee/i.test(txt(k.querySelector('.l')));
+      }).map(function (k) {
         return { rotulo: txt(k.querySelector('.l')), valor: txt(k.querySelector('.v')), detalhe: txt(k.querySelector('.d')) };
       }),
       premissas: ctx.premissas,
@@ -119,19 +122,17 @@
     fonte('Hanken', 'normal', 9, COR.soft); doc.text('Visão: ' + m.visaoRotulo + ' · cenário de ' + m.data, M, y);
     y += 4; linha(M, y, PW - M, y, 0.4, COR.ink); y += 6;
 
-    // indicadores: grade 3 × 2 com filetes
-    var cw = W / 3, ch = 18;
+    // indicadores: até 3 por linha, com filetes; a linha incompleta divide a largura entre as suas células (3 + 2)
+    var ch = 18, nK = m.kpis.length, linhasK = Math.ceil(nK / 3);
+    doc.setLineWidth(0.2); doc.setDrawColor.apply(doc, COR.filete);
     m.kpis.forEach(function (k, i) {
-      var x = M + (i % 3) * cw, yy = y + Math.floor(i / 3) * ch;
+      var lin = Math.floor(i / 3), cw = W / Math.min(3, nK - lin * 3), x = M + (i % 3) * cw, yy = y + lin * ch;
+      doc.rect(x, yy, cw, ch);
       fonte('HankenSemi', 'normal', 6.3, COR.mute);
       doc.splitTextToSize(k.rotulo.toUpperCase(), cw - 6).slice(0, 2).forEach(function (l, j) { doc.text(l, x + 3, yy + 4.3 + j * 2.5); });
       fonte('Syne', 'bold', 13, COR.ink); doc.text(k.valor, x + 3, yy + 11.9);
       fonte('Hanken', 'normal', 7, COR.soft); doc.text(doc.splitTextToSize(k.detalhe, cw - 6)[0] || '', x + 3, yy + 15.8);
     });
-    var linhasK = Math.ceil(m.kpis.length / 3);
-    doc.setLineWidth(0.2); doc.setDrawColor.apply(doc, COR.filete); doc.rect(M, y, W, linhasK * ch);
-    for (var c = 1; c < 3; c++) doc.line(M + c * cw, y, M + c * cw, y + linhasK * ch);
-    for (var r = 1; r < linhasK; r++) doc.line(M, y + r * ch, M + W, y + r * ch);
     y += linhasK * ch + 7;
 
     // premissas: duas colunas de grupos, com o número de linhas mais parecido possível
