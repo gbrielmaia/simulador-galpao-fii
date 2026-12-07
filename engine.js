@@ -55,10 +55,11 @@
     return v;
   }
   function round2(x) { return Math.round(x * 100) / 100; }
-  // TIR mensal de um fluxo mês a mês (bissecção); null sem troca de sinal
+  // TIR mensal de um fluxo mês a mês (bissecção); null sem troca de sinal. O piso de −50% a.m. (−99,98% a.a.)
+  // evita que o desconto zere em horizontes longos (0,01^t some depois de ~160 meses e o VPL vira NaN).
   function tirMensal(cf) {
     function vpl(r) { var s = 0, d = 1; for (var i = 0; i < cf.length; i++) { s += cf[i] / d; d *= (1 + r); } return s; }
-    var lo = -0.99, hi = 1, flo = vpl(lo), fhi = vpl(hi);
+    var lo = -0.5, hi = 1, flo = vpl(lo), fhi = vpl(hi);
     if (!(flo * fhi < 0)) return null;
     for (var it = 0; it < 200 && hi - lo > 1e-16; it++) {
       var mid = (lo + hi) / 2, fm = vpl(mid);

@@ -35,7 +35,10 @@ function t(nome, fn) {
 var H = { padrao: dom(''), spe: dom('#visao=spe'), fii: dom('#visao=fii'), comp: dom('#visao=comp'),
   antigo: dom('#aluguel=32'), misto: dom('#visao=spe&aluguel=32'),
   tir: dom('#visao=fii&sens=tir'), moic: dom('#visao=fii&sens=moic'), m2: dom('#visao=fii&sens=m2'),
-  speTir: dom('#visao=spe&sens=tir'), compEsp: dom('#sens=espaco') };
+  speTir: dom('#visao=spe&sens=tir'), compEsp: dom('#sens=espaco'),
+  semTir: dom('#visao=fii&sens=tir&participacao=0'), vendaCedo: dom('#visao=fii&sens=tir&anoVenda=2'),
+  sensRuim: dom('#visao=fii&sens=foo'), compTir: dom('#visao=comp&sens=tir'), cap925: dom('#visao=fii&sens=tir&capSaida=0.0925') };
+function subMx(html) { var m = html.match(/id="sub-mx"[^>]*>([^<]*)</); return m ? m[1] : ''; }
 function base(html) { var m = html.match(/<td class="[^"]*\bbase\b[^"]*">([^<]*)</); return m && m[1]; }
 function sensAtivo(html) { var m = html.match(/<button[^>]*data-sens="([a-z0-9]+)"[^>]*aria-pressed="true"|<button[^>]*aria-pressed="true"[^>]*data-sens="([a-z0-9]+)"/); return m && (m[1] || m[2]); }
 
@@ -119,6 +122,26 @@ t('SPE em TIR — aviso da regra da venda, sem matriz', function () {
 t('comparativo em espaço p/ fee — diferença em R$ mi', function () {
   assert.strictEqual(sensAtivo(H.compEsp), 'espaco');
   assert.strictEqual(base(H.compEsp), '−1,9', 'SPE − FII no espaço (R$ mi)');
+});
+
+t('TIR inexistente não vira 0,00% — subtítulo e célula dizem "sem TIR"', function () {
+  assert.ok(!/0,00%/.test(subMx(H.semTir)), 'subtítulo sem 0,00%: ' + subMx(H.semTir));
+  assert.ok(/sem TIR/.test(subMx(H.semTir)), 'subtítulo diz sem TIR');
+  assert.strictEqual(base(H.semTir), 's/ TIR');
+});
+
+t('venda antes do fim do estabilizado — célula "—" e subtítulo explica', function () {
+  assert.strictEqual(base(H.vendaCedo), '—');
+  assert.ok(/ajuste o ano da venda/.test(subMx(H.vendaCedo)), subMx(H.vendaCedo));
+});
+
+t('sens inválido cai em yield; comparativo em TIR mostra o aviso', function () {
+  assert.strictEqual(sensAtivo(H.sensRuim), 'yield');
+  assert.ok(visivel(H.compTir, 'mx-aviso') && !visivel(H.compTir, 'mx-wrap'), 'aviso no comparativo');
+});
+
+t('eixo do cap de saída não arredonda 9,25% para 9,3%', function () {
+  assert.ok(/<td><b>9,25%<\/b><\/td>/.test(H.cap925), 'linha-base 9,25%');
 });
 
 t('grupo Venda no FII e no comparativo, não na SPE', function () {

@@ -105,6 +105,33 @@ t('paridade_matriz_tir_moic — as 49 células de TIR e MOIC da planilha', funct
   });
 });
 
+t('tir_negativa_finita_no_estresse — vacância 85% e venda no ano 14 têm TIR negativa, não nula', function () {
+  var v = E.simulate({ vacancia: 0.85, anoVenda: 14 }).venda;
+  assert.ok(v && typeof v.tir === 'number' && isFinite(v.tir), 'TIR deveria existir: ' + (v && v.tir));
+  assert.ok(v.tir < 0 && v.tir > -0.5, 'TIR negativa e plausível: ' + v.tir);
+});
+
+t('sem_tir_quando_o_investidor_nada_recebe — participação 0 não tem TIR', function () {
+  assert.strictEqual(E.simulate({ participacao: 0 }).venda.tir, null);
+});
+
+t('moic_sobre_todas_as_chamadas — com chamada depois do ano estabilizado (vacância 97%)', function () {
+  var r = E.simulate({ vacancia: 0.97 }), v = r.venda;
+  // denominador = todas as chamadas até a venda (planilha: FLUXO G01!B33), maior que o capital do estabilizado
+  assert.ok(v.moic > 0 && v.moic < 0.0352, 'MOIC ' + v.moic + ' deveria ficar abaixo de 0,0352 (o do capital só até o estabilizado)');
+  perto(v.moic, 0.033625429799109964, 1e-12, 'MOIC com todas as chamadas');
+  perto(v.tir, -0.5157035055613581, 1e-9, 'TIR com as chamadas depois do estabilizado no fluxo do investidor');
+  assert.ok(r.capital < 97408011.26 && r.capital > 97408011.24, 'capital do estabilizado inalterado');
+});
+
+t('venda_no_ultimo_mes_do_estabilizado_sem_tir — a venda precisa cair depois dele (spec)', function () {
+  // obra de 9 meses: estabilizado de jan/28 a dez/28; venda no ano 2 = dez/28
+  var r = E.simulate({ prazoObra: 9, anoVenda: 2 });
+  assert.deepStrictEqual(r.periodo.fim, { y: 2028, m: 12 });
+  assert.strictEqual(r.venda, null);
+  assert.ok(E.simulate({ prazoObra: 9, anoVenda: 3 }).venda, 'ano 3 vale');
+});
+
 t('tir_monotona_no_cap — cap de saída maior, TIR menor', function () {
   var a = E.simulate({ capSaida: 0.08 }).venda.tir, b = E.simulate({ capSaida: 0.10 }).venda.tir;
   assert.ok(a > base.venda.tir && base.venda.tir > b, a + ' > ' + base.venda.tir + ' > ' + b);

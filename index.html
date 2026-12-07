@@ -343,6 +343,7 @@ function vsMeta(y, meta){ var g = y - meta; return (g>=0?'acima':'abaixo') + ' d
 
 // ---------- sensibilidade: estudo escolhido nos botões × visão
 var nf1 = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+var nf12 = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2});
 function sinal(x){ return x < 0 ? '−' : ''; }
 var FMT = {
   pct: function(v){ return sinal(v) + nf2.format(Math.abs(v)*100) + '%'; },
@@ -356,7 +357,7 @@ var EIXOS = {
   aluguel: { k:'aluguel', rot:'aluguel', vals:function(p){ return SEQ.map(function(d){ return +(p.aluguel + d).toFixed(2); }); }, fmt:function(v){ return nf2.format(v); } },
   obra:    { k:'custoObra', rot:'obra', vals:function(p){ return SEQ.map(function(d){ return p.custoObra + 100*d; }); }, fmt:function(v){ return nf0.format(v); } },
   terreno: { k:'terreno', rot:'terreno (R$ mi)', vals:function(p){ return SEQ.map(function(d){ return p.terreno * (1 + 0.1*d); }); }, fmt:function(v){ return nf1.format(v/1e6); } },
-  cap:     { k:'capSaida', rot:'cap de saída', vals:function(p){ return SEQ.map(function(d){ return +(p.capSaida + 0.005*d).toFixed(6); }); }, fmt:function(v){ return nf1.format(v*100) + '%'; } },
+  cap:     { k:'capSaida', rot:'cap de saída', vals:function(p){ return SEQ.map(function(d){ return +(p.capSaida + 0.005*d).toFixed(6); }); }, fmt:function(v){ return nf12.format(v*100) + '%'; } },
   ano:     { k:'anoVenda', rot:'ano da venda', vals:function(p){ return SEQ.map(function(d){ return Math.round(p.anoVenda) + d; }); }, fmt:function(v){ return 'ano ' + v; } }
 };
 // v(x, veículo) → número do cenário; null = sem valor ("—"). cor: pinta pelo yield do cenário contra a meta.
@@ -395,8 +396,9 @@ function renderSens(r, s){
   var sub = pendente ? '' : semUn(L.rot).charAt(0).toUpperCase() + semUn(L.rot).slice(1) + ' (linhas) × ' + semUn(C.rot) + ' (colunas), com as demais premissas da esquerda.';
   if (dif && !pendente) sub += ' Cada célula é a SPE menos o FII.';
   if (E.soFII && !pendente) sub += r.venda
-    ? ' Caso-base: venda em ' + ym(r.venda.mes) + ' por ' + mi2(r.venda.valor) + ' (custo de venda de ' + mi2(-r.venda.custo) + '); TIR real de '
-      + pct(r.venda.tir) + ' a.a.; MOIC de ' + nf2.format(r.venda.moic) + 'x.'
+    ? ' Caso-base: venda em ' + ym(r.venda.mes) + ' por ' + mi2(r.venda.valor) + ' (custo de venda de ' + mi2(-r.venda.custo) + '); '
+      + (r.venda.tir === null ? 'sem TIR (o fluxo do investidor não muda de sinal)' : 'TIR real de ' + pct(r.venda.tir) + ' a.a.')
+      + '; MOIC de ' + nf2.format(r.venda.moic) + 'x.'
     : ' No caso-base, a venda não cai depois do ano estabilizado (que termina em ' + ym(r.periodo.fim) + '): ajuste o ano da venda.';
   document.getElementById('sub-mx').textContent = sub;
   if (pendente) { document.getElementById('t-mx').innerHTML = ''; return; }
@@ -416,7 +418,7 @@ function renderSens(r, s){
         if (v !== null && isFinite(v)) {
           txt = FMT[dif ? E.dfmt : E.fmt](v);
           if (cor) { var y = veic === 'spe' ? x.spe.yield : x.yieldFII; cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + cls; }
-        }
+        } else if (E.soFII && x.venda) txt = 's/ TIR';  // a venda existe, mas o fluxo do investidor não muda de sinal
       }
       X += '<td class="' + cls + '">' + txt + '</td>';
     });
