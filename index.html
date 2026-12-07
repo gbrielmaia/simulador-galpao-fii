@@ -134,6 +134,7 @@ nav.visoes button:active{transform:none}
       <div class="btns">
         <button type="button" id="reset">Caso-base</button>
         <button type="button" class="dark" id="share">Copiar link</button>
+        <button type="button" id="pdf">Baixar PDF</button>
       </div>
     </div>
     <div id="groups"></div>
@@ -183,6 +184,7 @@ nav.visoes button:active{transform:none}
 <div class="toast" id="toast"></div>
 
 <script src="engine.js"></script>
+<script src="pdf.js"></script>
 <script>
 (function(){
 'use strict';
@@ -300,11 +302,9 @@ GROUPS.forEach(function(g){
 function fillInputs(){
   Object.keys(SPEC).forEach(function(k){ document.getElementById('i-'+k).value = toDisplay(k, state[k]); });
 }
+function alterada(k){ return SPEC[k][3]==='month' ? state[k] !== D[k] : Math.abs(state[k] - D[k]) > 1e-12; }
 function markChanged(){
-  Object.keys(SPEC).forEach(function(k){
-    var ch = SPEC[k][3]==='month' ? state[k] !== D[k] : Math.abs(state[k] - D[k]) > 1e-12;
-    document.getElementById('f-'+k).classList.toggle('changed', ch);
-  });
+  Object.keys(SPEC).forEach(function(k){ document.getElementById('f-'+k).classList.toggle('changed', alterada(k)); });
 }
 
 // ---------- link compartilhável (#visao=spe|fii|comp & premissas alteradas)
@@ -578,6 +578,27 @@ document.getElementById('share').addEventListener('click', function(){
   if (navigator.share && window.innerWidth < 900) { navigator.share({ title: document.title, url: url }).catch(function(){}); return; }
   if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, function(){ prompt('Copie o link:', url); });
   else prompt('Copie o link:', url);
+});
+// ---------- PDF do cenário: as premissas da visão vão daqui para o pdf.js; o resto ele lê da tela já renderizada
+function contextoPDF(){
+  var premissas = [];
+  GROUPS.forEach(function(g){
+    if ((' ' + g[4] + ' ').indexOf(' ' + visao + ' ') < 0) return;
+    premissas.push({ grupo: g[0], itens: g[2].map(function(f){
+      var k = f[0], v = state[k], mes = f[3] === 'month';
+      return { rotulo: f[1], valor: mes ? String(v).split('-').reverse().join('/') : toDisplay(k, v),
+        unidade: mes ? '' : f[2], alterada: alterada(k) };
+    }) });
+  });
+  return { visao: visao, data: new Date(), premissas: premissas };
+}
+window.Simulador = { contextoPDF: contextoPDF };
+document.getElementById('pdf').addEventListener('click', function(){
+  var b = this; if (b.disabled) return;
+  b.disabled = true; toast('Gerando PDF…');
+  clearTimeout(timer); render();   // um recálculo pendente (digitação de menos de 120 ms) entra no PDF
+  var p; try { p = SimPDF.gerar(contextoPDF(), { salvar: true }); } catch (e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(null, function(){ toast('Não foi possível gerar o PDF'); }).then(function(){ b.disabled = false; });
 });
 function toast(t){ var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); setTimeout(function(){ el.classList.remove('on'); }, 1800); }
 
