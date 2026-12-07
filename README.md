@@ -12,5 +12,6 @@ Sensibilidade com cinco estudos nos botões acima da matriz: yield, custo por m�
 - `tests/run.js` — motor: paridade com a planilha e fluxo da SPE (`node tests/run.js`).
 - `tests/golden_planilha_tir_moic.json` — as matrizes de TIR e MOIC da planilha, para a paridade.
 - `tests/ui.js` — interface pelo Chrome headless (`node tests/ui.js`).
+- `assets/chess-lockup-branco.png` — lockup branco oficial da Chess (o mesmo do portal de precatórios), no cabeçalho.
 
 Valores ilustrativos. Não é oferta nem recomendação de investimento.

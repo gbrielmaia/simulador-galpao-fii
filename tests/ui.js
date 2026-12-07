@@ -49,6 +49,15 @@ t('seletor com as três visões no cabeçalho', function () {
   assert.ok(/>SPE x FII</.test(m[0]), 'rótulo SPE x FII');
 });
 
+t('logotipo da Chess no cabeçalho', function () {
+  var m = H.padrao.match(/<header class="top">[\s\S]*?<\/header>/);
+  var img = m && m[0].match(/<img[^>]*class="logo"[^>]*>/);
+  assert.ok(img, 'img.logo no cabeçalho');
+  assert.ok(/alt="Chess Capital"/.test(img[0]), 'alt "Chess Capital"');
+  var src = img[0].match(/src="([^"]+)"/)[1];
+  assert.ok(fs.existsSync(path.resolve(__dirname, '..', src)), 'arquivo do logo existe: ' + src);
+});
+
 t('padrão é o comparativo (links antigos abrem na tela de hoje)', function () {
   assert.strictEqual(visao(H.padrao), 'comp');
   assert.strictEqual(ativo(H.padrao), 'comp');
