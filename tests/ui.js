@@ -90,7 +90,7 @@ t('visão SPE — destaque, cartões e premissas', function () {
   assert.ok(!visivel(h, 'g-taxas'), 'esconde Taxas do fundo');
   assert.ok(visivel(h, 'g-spe'), 'mostra SPE — lucro presumido');
   assert.ok(/\sopen(=""|\s|>)/.test(tag(h, 'g-spe')), 'SPE — lucro presumido aberto na visão SPE (desktop)');
-  assert.ok(/R\$ 95,02 mi/.test(h), 'capital próprio da SPE (R$ 95,02 mi)');
+  assert.ok(/R\$ 90,37 mi/.test(h), 'capital próprio da SPE (R$ 90,37 mi)');
 });
 
 t('visão FII — destaque, cartões e premissas', function () {
@@ -108,7 +108,7 @@ t('visão SPE x FII — tabelas lado a lado, abertura em duas colunas, matriz da
   assert.ok(visivel(h, 'card-res') && visivel(h, 'card-meta') && visivel(h, 'card-ab'), 'cartões do comparativo');
   assert.ok(visivel(h, 'card-mx'), 'matriz no comparativo');
   assert.ok(/SPE − FII/.test(tag(h, 'h-mx') + h.match(/id="h-mx"[^>]*>([^<]*)</)[1]), 'título da diferença');
-  assert.strictEqual(base(h), '−0,09', 'diferença de yield no caso-base (p.p.)');
+  assert.strictEqual(base(h), '−0,85', 'diferença de yield no caso-base (p.p.)');
   var ab = h.match(/<table[^>]*id="t-ab"[^>]*>[\s\S]*?<\/table>/)[0];
   assert.ok(/Fundo \(FII\)/.test(ab) && /SPE/.test(ab), 'abertura com colunas fundo e SPE');
   assert.ok(!/[Mm]esmo capital/.test(h), 'saiu o "mesmo capital"');
@@ -123,14 +123,14 @@ t('botões de sensibilidade — cinco estudos, sem espaço p/ fee, yield por pad
   assert.ok(!/data-sens="espaco"/.test(m), 'sem botão de espaço p/ fee');
   assert.strictEqual(sensAtivo(H.fii), 'yield');
   assert.strictEqual(sensAtivo(H.antigo), 'yield');
-  assert.strictEqual(base(H.fii), '9,12%', 'yield do fundo no centro');
+  assert.strictEqual(base(H.fii), '10,46%', 'yield do fundo no centro');
 });
 
 t('TIR, MOIC e custo/m² do FII no centro da matriz batem com o motor', function () {
   assert.strictEqual(sensAtivo(H.tir), 'tir');
-  assert.strictEqual(base(H.tir), '10,06%', 'TIR real');
-  assert.strictEqual(base(H.moic), '1,58x', 'MOIC');
-  assert.strictEqual(base(H.m2), '3.073', 'custo por m²');
+  assert.strictEqual(base(H.tir), '12,21%', 'TIR real');
+  assert.strictEqual(base(H.moic), '1,72x', 'MOIC');
+  assert.strictEqual(base(H.m2), '2.908', 'custo por m²');
   assert.ok(/TIR/.test(H.tir.match(/id="h-mx"[^>]*>([^<]*)</)[1]), 'título TIR');
 });
 
@@ -142,7 +142,7 @@ t('SPE em TIR — aviso da regra da venda, sem matriz', function () {
 
 t('link antigo com sens=espaco abre em yield', function () {
   assert.strictEqual(sensAtivo(H.compEsp), 'yield');
-  assert.strictEqual(base(H.compEsp), '−0,09', 'diferença de yield no comparativo');
+  assert.strictEqual(base(H.compEsp), '−0,85', 'diferença de yield no comparativo');
 });
 
 t('TIR inexistente não vira 0,00% — subtítulo e célula dizem "sem TIR"', function () {

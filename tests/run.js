@@ -17,7 +17,29 @@ function soma(ab) {
   return Object.keys(ab).reduce(function (s, k) { return s + ab[k]; }, 0);
 }
 
-var base = E.simulate({});
+// A paridade é com a planilha: as cinco premissas em que o caso-base do site difere dela ficam fixadas aqui.
+var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, consultoria: 0.01, participacao: 0.9 };
+function sim(x) {
+  var o = {}, k;
+  for (k in PLANILHA) o[k] = PLANILHA[k];
+  for (k in x) o[k] = x[k];
+  return E.simulate(o);
+}
+
+var base = sim({});
+
+t('caso_base_do_site — as cinco premissas do link de 07/12 e os números que elas dão', function () {
+  var D = E.DEFAULTS;
+  assert.strictEqual(D.custoObra, 2167);
+  assert.strictEqual(D.feeDev, 0);
+  assert.strictEqual(D.gestao, 0.006);
+  assert.strictEqual(D.consultoria, 0);
+  assert.strictEqual(D.participacao, 0.91);
+  var r = E.simulate({});
+  perto(r.capital, 91.03e6, 0.005e6, 'capital');
+  perto(r.yieldFII, 0.1046, 0.00005, 'yield');
+  perto(r.custoM2, 2908, 0.5, 'custo por m²');
+});
 
 t('paridade_fii — capital, yield e espaço da planilha (B6, B18, B30)', function () {
   perto(base.capital, 96224240.97, 0.01, 'capital');
@@ -44,14 +66,14 @@ t('spe_capital_proprio — capital menor que o do fundo, yield sobre ele', funct
 
 [0, 0.5, 1, 3].forEach(function (c) {
   t('identidade_abertura — corretagem ' + c + ' (fundo e SPE)', function () {
-    var r = E.simulate({ corretagem: c });
+    var r = sim({ corretagem: c });
     perto(soma(r.abertura), r.capital, 0.01, 'fundo');
     perto(soma(r.aberturaSPE), r.capitalSPE, 0.01, 'SPE');
   });
 });
 
 t('corretor_liquido — nos meses do corretor a SPE não guarda nada nem paga tributo do bolso', function () {
-  var r = E.simulate({ corretagem: 2 });
+  var r = sim({ corretagem: 2 });
   var meses = r.mensalSPE.filter(function (m) { return m.corretagem < -0.5; });
   assert.strictEqual(meses.length, 2, 'dois meses de corretor');
   meses.forEach(function (m) {
@@ -75,16 +97,16 @@ t('paridade_tir_moic — venda no ano 6, cap 9%, custo 2,5% (INDICADORES B22, B2
 });
 
 t('venda_invalida_sem_tir — venda dentro ou antes do ano estabilizado não tem TIR', function () {
-  assert.strictEqual(E.simulate({ anoVenda: 2 }).venda, null);
-  assert.strictEqual(E.simulate({ anoVenda: 0 }).venda, null);
-  assert.ok(E.simulate({ anoVenda: 3 }).venda, 'ano 3 (dez/29) cai depois do estabilizado (mar/29)');
+  assert.strictEqual(sim({ anoVenda: 2 }).venda, null);
+  assert.strictEqual(sim({ anoVenda: 0 }).venda, null);
+  assert.ok(sim({ anoVenda: 3 }).venda, 'ano 3 (dez/29) cai depois do estabilizado (mar/29)');
 });
 
 t('fii_inalterado_com_venda — capital, abertura e ano estabilizado não dependem da venda', function () {
   [2, 6, 9].forEach(function (a) {
     [{}, { vacancia: 0.97 }].forEach(function (x) {
       var inp = { anoVenda: a }; for (var k in x) inp[k] = x[k];
-      var r = E.simulate(inp), r0 = E.simulate(x);
+      var r = sim(inp), r0 = sim(x);
       assert.strictEqual(r.capital, r0.capital);
       assert.strictEqual(r.yieldFII, r0.yieldFII);
       assert.strictEqual(r.espaco, r0.espaco);
@@ -98,7 +120,7 @@ t('paridade_matriz_tir_moic — as 49 células de TIR e MOIC da planilha', funct
   var g = require('./golden_planilha_tir_moic.json');
   g.caps.forEach(function (c, i) {
     g.anos.forEach(function (a, j) {
-      var v = E.simulate({ capSaida: c, anoVenda: a }).venda;
+      var v = sim({ capSaida: c, anoVenda: a }).venda;
       perto(v.tir, g.tir[i][j], 1e-9, 'TIR cap ' + c + ' ano ' + a);
       perto(v.moic, g.moic[i][j], 1e-9, 'MOIC cap ' + c + ' ano ' + a);
     });
@@ -106,17 +128,17 @@ t('paridade_matriz_tir_moic — as 49 células de TIR e MOIC da planilha', funct
 });
 
 t('tir_negativa_finita_no_estresse — vacância 85% e venda no ano 14 têm TIR negativa, não nula', function () {
-  var v = E.simulate({ vacancia: 0.85, anoVenda: 14 }).venda;
+  var v = sim({ vacancia: 0.85, anoVenda: 14 }).venda;
   assert.ok(v && typeof v.tir === 'number' && isFinite(v.tir), 'TIR deveria existir: ' + (v && v.tir));
   assert.ok(v.tir < 0 && v.tir > -0.5, 'TIR negativa e plausível: ' + v.tir);
 });
 
 t('sem_tir_quando_o_investidor_nada_recebe — participação 0 não tem TIR', function () {
-  assert.strictEqual(E.simulate({ participacao: 0 }).venda.tir, null);
+  assert.strictEqual(sim({ participacao: 0 }).venda.tir, null);
 });
 
 t('moic_sobre_todas_as_chamadas — com chamada depois do ano estabilizado (vacância 97%)', function () {
-  var r = E.simulate({ vacancia: 0.97 }), v = r.venda;
+  var r = sim({ vacancia: 0.97 }), v = r.venda;
   // denominador = todas as chamadas até a venda (planilha: FLUXO G01!B33), maior que o capital do estabilizado
   assert.ok(v.moic > 0 && v.moic < 0.0352, 'MOIC ' + v.moic + ' deveria ficar abaixo de 0,0352 (o do capital só até o estabilizado)');
   perto(v.moic, 0.033625429799109964, 1e-12, 'MOIC com todas as chamadas');
@@ -126,14 +148,14 @@ t('moic_sobre_todas_as_chamadas — com chamada depois do ano estabilizado (vac�
 
 t('venda_no_ultimo_mes_do_estabilizado_sem_tir — a venda precisa cair depois dele (spec)', function () {
   // obra de 9 meses: estabilizado de jan/28 a dez/28; venda no ano 2 = dez/28
-  var r = E.simulate({ prazoObra: 9, anoVenda: 2 });
+  var r = sim({ prazoObra: 9, anoVenda: 2 });
   assert.deepStrictEqual(r.periodo.fim, { y: 2028, m: 12 });
   assert.strictEqual(r.venda, null);
-  assert.ok(E.simulate({ prazoObra: 9, anoVenda: 3 }).venda, 'ano 3 vale');
+  assert.ok(sim({ prazoObra: 9, anoVenda: 3 }).venda, 'ano 3 vale');
 });
 
 t('tir_monotona_no_cap — cap de saída maior, TIR menor', function () {
-  var a = E.simulate({ capSaida: 0.08 }).venda.tir, b = E.simulate({ capSaida: 0.10 }).venda.tir;
+  var a = sim({ capSaida: 0.08 }).venda.tir, b = sim({ capSaida: 0.10 }).venda.tir;
   assert.ok(a > base.venda.tir && base.venda.tir > b, a + ' > ' + base.venda.tir + ' > ' + b);
 });
 

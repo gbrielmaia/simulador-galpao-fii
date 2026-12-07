@@ -1,6 +1,8 @@
 // Motor do simulador — FII de desenvolvimento de galpão logístico (build-to-suit).
 // Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
 // depois a conta do ano estabilizado e a comparação FUNDO × SPE.
+// O caso-base do site (DEFAULTS) difere da planilha em cinco premissas (obra, fee de desenvolvimento,
+// gestão, consultoria e participação); os testes de paridade rodam com as premissas da planilha.
 (function (root) {
   'use strict';
 
@@ -14,9 +16,9 @@
   var DEFAULTS = {
     // imóvel e obra
     abl: 31308,              // m² construídos = ABL locada
-    custoObra: 2267.790979941229,  // R$/m² — turn-key
+    custoObra: 2167,         // R$/m² — turn-key (planilha da contraparte: 2.267,79)
     contingencia: 0.015,     // extras e contingência, % da obra
-    feeDev: 0.02,            // fee de desenvolvimento, % da obra, nos 3 primeiros meses de obra
+    feeDev: 0,               // fee de desenvolvimento, % da obra, nos 3 primeiros meses de obra (planilha: 2%)
     terreno: 20000000,       // R$, à vista
     itbi: 0.025,
     iptuTerreno: 0.006,      // % a.a. do preço, até a entrega
@@ -31,14 +33,14 @@
     corretagem: 1,           // nº de aluguéis ao corretor
     defasagem: 1,            // meses entre faturar e receber
     // fundo
-    gestao: 0.003, gestaoMin: 18000,
+    gestao: 0.006, gestaoMin: 18000,   // planilha: 0,3%
     adm: 0.0013, admMin: 15000,
-    consultoria: 0.01,
+    consultoria: 0,                    // planilha: 1%
     auditoria: 40000, laudo: 20000,
     estrGestora: 0, estrAdm: 50000, legais: 500000,
     caixaMin: 300000,
     meta: 0.105,
-    participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar
+    participacao: 0.91,      // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar (planilha: 90%)
     // venda (TIR e MOIC do FII) — PREMISSAS seção 4 da planilha
     anoVenda: 6,             // ano do fundo (1 = o ano de início); a venda cai em dezembro
     capSaida: 0.09,          // sobre o aluguel recebido nos 12 meses seguintes à venda
