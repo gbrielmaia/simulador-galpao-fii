@@ -24,9 +24,10 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink-body);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
 header.top{background:var(--ink);color:var(--paper);padding:28px 20px 24px}
 .wrap{max-width:1240px;margin:0 auto}
+.logo{display:block;height:30px;width:auto;margin:0 0 20px}
+@media (max-width:640px){.logo{height:26px;margin-bottom:16px}}
 .eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-mute);margin:0 0 8px}
 h1{overflow-wrap:break-word;font-family:var(--display);font-weight:700;font-size:clamp(22px,4vw,32px);line-height:1.15;margin:0;color:var(--white)}
-.lead{color:#CBC6BD;margin:10px 0 0;max-width:760px;font-size:14px}
 main.wrap{display:grid;grid-template-columns:380px minmax(0,1fr);gap:24px;padding:24px 20px 60px;align-items:start}
 main.wrap>*{min-width:0}
 @media (max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr);padding:16px 12px 48px;gap:16px}}
@@ -114,9 +115,9 @@ nav.visoes button:active{transform:none}
 <header class="top">
   <div class="wrap top-row">
     <div>
-      <p class="eyebrow">Chess Capital · Real estate · Simulador</p>
+      <img class="logo" src="assets/chess-lockup-branco.png" width="458" height="120" alt="Chess Capital">
+      <p class="eyebrow">Real estate · Simulador</p>
       <h1>FII de desenvolvimento — galpão logístico build-to-suit</h1>
-      <p class="lead">Mexa nas premissas e veja o ano estabilizado: capital integralizado, cap rate bruto, yield líquido do investidor, espaço para fee até a meta e a comparação com o mesmo projeto numa SPE no lucro presumido. Valores ilustrativos.</p>
     </div>
     <nav class="visoes" aria-label="Visão">
       <button type="button" data-visao="spe" aria-pressed="false">SPE</button>

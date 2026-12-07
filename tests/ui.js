@@ -59,6 +59,16 @@ t('logotipo da Chess na aba do navegador (favicon)', function () {
   });
 });
 
+t('logotipo da Chess no cabeçalho, sem a frase de abertura', function () {
+  var m = H.padrao.match(/<header class="top">[\s\S]*?<\/header>/);
+  var img = m && m[0].match(/<img[^>]*class="logo"[^>]*>/);
+  assert.ok(img, 'img.logo no cabeçalho');
+  assert.ok(/alt="Chess Capital"/.test(img[0]), 'alt "Chess Capital"');
+  var src = img[0].match(/src="([^"]+)"/)[1];
+  assert.ok(fs.existsSync(path.resolve(__dirname, '..', src)), 'arquivo do logo existe: ' + src);
+  assert.ok(!/Mexa nas premissas/.test(H.padrao), 'frase "Mexa nas premissas…" retirada');
+});
+
 t('padrão é o comparativo (links antigos abrem na tela de hoje)', function () {
   assert.strictEqual(visao(H.padrao), 'comp');
   assert.strictEqual(ativo(H.padrao), 'comp');
