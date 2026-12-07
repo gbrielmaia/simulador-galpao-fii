@@ -94,6 +94,17 @@ t('fii_inalterado_com_venda — capital, abertura e ano estabilizado não depend
   });
 });
 
+t('paridade_matriz_tir_moic — as 49 células de TIR e MOIC da planilha', function () {
+  var g = require('./golden_planilha_tir_moic.json');
+  g.caps.forEach(function (c, i) {
+    g.anos.forEach(function (a, j) {
+      var v = E.simulate({ capSaida: c, anoVenda: a }).venda;
+      perto(v.tir, g.tir[i][j], 1e-9, 'TIR cap ' + c + ' ano ' + a);
+      perto(v.moic, g.moic[i][j], 1e-9, 'MOIC cap ' + c + ' ano ' + a);
+    });
+  });
+});
+
 t('tir_monotona_no_cap — cap de saída maior, TIR menor', function () {
   var a = E.simulate({ capSaida: 0.08 }).venda.tir, b = E.simulate({ capSaida: 0.10 }).venda.tir;
   assert.ok(a > base.venda.tir && base.venda.tir > b, a + ' > ' + base.venda.tir + ' > ' + b);

@@ -33,7 +33,11 @@ function t(nome, fn) {
 }
 
 var H = { padrao: dom(''), spe: dom('#visao=spe'), fii: dom('#visao=fii'), comp: dom('#visao=comp'),
-  antigo: dom('#aluguel=32'), misto: dom('#visao=spe&aluguel=32') };
+  antigo: dom('#aluguel=32'), misto: dom('#visao=spe&aluguel=32'),
+  tir: dom('#visao=fii&sens=tir'), moic: dom('#visao=fii&sens=moic'), m2: dom('#visao=fii&sens=m2'),
+  speTir: dom('#visao=spe&sens=tir'), compEsp: dom('#sens=espaco') };
+function base(html) { var m = html.match(/<td class="[^"]*\bbase\b[^"]*">([^<]*)</); return m && m[1]; }
+function sensAtivo(html) { var m = html.match(/<button[^>]*data-sens="([a-z0-9]+)"[^>]*aria-pressed="true"|<button[^>]*aria-pressed="true"[^>]*data-sens="([a-z0-9]+)"/); return m && (m[1] || m[2]); }
 
 t('seletor com as três visões no cabeçalho', function () {
   var m = H.padrao.match(/<header class="top">[\s\S]*?<\/header>/);
@@ -76,14 +80,50 @@ t('visão FII — destaque, cartões e premissas', function () {
   assert.ok(!/SPE/.test(tag(h, 't-res') + h.match(/<table[^>]*id="t-res"[^>]*>[\s\S]*?<\/table>/)[0]), 'resultado sem SPE');
 });
 
-t('visão SPE x FII — tabelas lado a lado, abertura em duas colunas, sem matriz', function () {
+t('visão SPE x FII — tabelas lado a lado, abertura em duas colunas, matriz da diferença', function () {
   var h = H.comp;
   assert.ok(visivel(h, 'card-res') && visivel(h, 'card-meta') && visivel(h, 'card-ab'), 'cartões do comparativo');
-  assert.ok(!visivel(h, 'card-mx'), 'matriz só nas visões individuais');
+  assert.ok(visivel(h, 'card-mx'), 'matriz no comparativo');
+  assert.ok(/SPE − FII/.test(tag(h, 'h-mx') + h.match(/id="h-mx"[^>]*>([^<]*)</)[1]), 'título da diferença');
+  assert.strictEqual(base(h), '−0,09', 'diferença de yield no caso-base (p.p.)');
   var ab = h.match(/<table[^>]*id="t-ab"[^>]*>[\s\S]*?<\/table>/)[0];
   assert.ok(/Fundo \(FII\)/.test(ab) && /SPE/.test(ab), 'abertura com colunas fundo e SPE');
   assert.ok(!/[Mm]esmo capital/.test(h), 'saiu o "mesmo capital"');
   assert.ok(visivel(h, 'g-taxas') && visivel(h, 'g-spe'), 'premissas dos dois veículos');
+});
+
+t('botões de sensibilidade — seis estudos, yield por padrão', function () {
+  var m = H.fii.match(/<section[^>]*id="card-mx"[\s\S]*?<\/section>/)[0];
+  ['yield', 'espaco', 'm2', 'cap', 'tir', 'moic'].forEach(function (s) {
+    assert.ok(new RegExp('data-sens="' + s + '"').test(m), 'botão ' + s);
+  });
+  assert.strictEqual(sensAtivo(H.fii), 'yield');
+  assert.strictEqual(sensAtivo(H.antigo), 'yield');
+  assert.strictEqual(base(H.fii), '9,12%', 'yield do fundo no centro');
+});
+
+t('TIR, MOIC e custo/m² do FII no centro da matriz batem com o motor', function () {
+  assert.strictEqual(sensAtivo(H.tir), 'tir');
+  assert.strictEqual(base(H.tir), '10,06%', 'TIR real');
+  assert.strictEqual(base(H.moic), '1,58x', 'MOIC');
+  assert.strictEqual(base(H.m2), '3.073', 'custo por m²');
+  assert.ok(/TIR/.test(H.tir.match(/id="h-mx"[^>]*>([^<]*)</)[1]), 'título TIR');
+});
+
+t('SPE em TIR — aviso da regra da venda, sem matriz', function () {
+  assert.ok(visivel(H.speTir, 'mx-aviso'), 'aviso visível');
+  assert.ok(!visivel(H.speTir, 'mx-wrap'), 'matriz escondida');
+  assert.ok(!visivel(H.fii, 'mx-aviso') && visivel(H.fii, 'mx-wrap'), 'FII sem aviso');
+});
+
+t('comparativo em espaço p/ fee — diferença em R$ mi', function () {
+  assert.strictEqual(sensAtivo(H.compEsp), 'espaco');
+  assert.strictEqual(base(H.compEsp), '−1,9', 'SPE − FII no espaço (R$ mi)');
+});
+
+t('grupo Venda no FII e no comparativo, não na SPE', function () {
+  assert.ok(visivel(H.fii, 'g-venda') && visivel(H.comp, 'g-venda'), 'visível');
+  assert.ok(!visivel(H.spe, 'g-venda'), 'escondido na SPE');
 });
 
 t('custos legais em Imóvel e obra', function () {

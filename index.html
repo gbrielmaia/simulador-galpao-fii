@@ -103,6 +103,9 @@ nav.visoes button+button{border-left:1px solid #6B6862}
 nav.visoes button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
 nav.visoes button:active{transform:none}
 @media (max-width:640px){nav.visoes{width:100%}nav.visoes button{flex:1;padding:10px 6px}}
+/* botões de estudo da sensibilidade */
+.sens{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.sens button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 </style>
 </head>
 <body>
@@ -149,11 +152,20 @@ nav.visoes button:active{transform:none}
       <p class="note" id="note-meta"></p>
     </section>
 
-    <section class="card" id="card-mx" data-visoes="spe fii">
+    <section class="card" id="card-mx" data-visoes="spe fii comp">
+      <div class="sens" role="group" aria-label="Estudo de sensibilidade">
+        <button type="button" data-sens="yield" aria-pressed="true">Yield</button>
+        <button type="button" data-sens="espaco" aria-pressed="false">Espaço p/ fee</button>
+        <button type="button" data-sens="m2" aria-pressed="false">Custo/m²</button>
+        <button type="button" data-sens="cap" aria-pressed="false">Cap bruto</button>
+        <button type="button" data-sens="tir" aria-pressed="false">TIR a.a.</button>
+        <button type="button" data-sens="moic" aria-pressed="false">MOIC</button>
+      </div>
       <h2 id="h-mx"></h2>
-      <p class="sub">Aluguel (linhas) × custo de obra (colunas), com as demais premissas da esquerda.</p>
-      <div class="tbl-wrap"><table class="mx" id="t-mx"></table></div>
-      <div class="legend"><span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span><span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span></div>
+      <p class="sub" id="sub-mx"></p>
+      <div class="tbl-wrap" id="mx-wrap"><table class="mx" id="t-mx"></table></div>
+      <p class="note" id="mx-aviso" hidden>TIR e MOIC da SPE dependem da regra de tributação da venda (o imóvel vendido pela SPE ou as cotas vendidas pelo investidor), que ainda não foi definida. Na visão FII, os dois estudos já estão disponíveis.</p>
+      <div class="legend" id="mx-legenda"></div>
     </section>
 
     <section class="card" id="card-ab" data-visoes="spe fii comp">
@@ -164,7 +176,7 @@ nav.visoes button:active{transform:none}
   </div>
 </main>
 <footer>
-  Simulação simplificada do ano estabilizado, em valores reais de hoje (sem IPCA). Fluxo mensal até o fim do ano estabilizado: compra do terreno à vista no 1º mês, obra com desembolso linear, chamadas de capital para manter o caixa mínimo e distribuição de 100% do resultado com o caixa formado. A SPE roda o mesmo fluxo com capital próprio: sem as taxas do fundo, com contabilidade, auditoria e os tributos do presumido sobre o aluguel bruto (IBS/CBS pela carga efetiva do ano); nos meses do corretor, ele recebe o aluguel líquido desses tributos. Não é oferta nem recomendação de investimento.
+  Simulação simplificada do ano estabilizado, em valores reais de hoje (sem IPCA). Fluxo mensal até o fim do ano estabilizado: compra do terreno à vista no 1º mês, obra com desembolso linear, chamadas de capital para manter o caixa mínimo e distribuição de 100% do resultado com o caixa formado. A SPE roda o mesmo fluxo com capital próprio: sem as taxas do fundo, com contabilidade, auditoria e os tributos do presumido sobre o aluguel bruto (IBS/CBS pela carga efetiva do ano); nos meses do corretor, ele recebe o aluguel líquido desses tributos. Para a TIR (real) e o MOIC do FII, o fluxo segue até a venda, em dezembro do ano da venda: o aluguel dos 12 meses seguintes ÷ o cap de saída, menos o custo de venda, com todo o caixa aos cotistas. Não é oferta nem recomendação de investimento.
 </footer>
 <div class="toast" id="toast"></div>
 
@@ -213,6 +225,11 @@ var GROUPS = [
     ['meta','Yield líquido meta do investidor','% a.a.','pct',0.25],
     ['caixaMin','Caixa mínimo','R$','num',50000,'formado na chamada de capital; o mesmo no fundo e na SPE']
   ], 'investidor', 'spe fii comp'],
+  ['Venda — TIR e MOIC', false, [
+    ['anoVenda','Ano da venda','ano','num',1,'ano do fundo (1 = o de início); a venda cai em dezembro'],
+    ['capSaida','Cap rate de saída','% a.a.','pct',0.25,'sobre o aluguel dos 12 meses seguintes'],
+    ['custoVenda','Custo de venda','% do preço','pct',0.5]
+  ], 'venda', 'fii comp'],
   ['SPE — lucro presumido', false, [
     ['spePresuncao','Presunção do lucro na locação','%','pct',1],
     ['speAcrescimo','Acréscimo na presunção acima do limite','%','pct',1],
@@ -290,14 +307,16 @@ function markChanged(){
 
 // ---------- link compartilhável (#visao=spe|fii|comp & premissas alteradas)
 var VISOES = ['spe','fii','comp'], visao = 'comp';
+var ESTUDOS = ['yield','espaco','m2','cap','tir','moic'], sens = 'yield';
 function readHash(){
   var s = {}; Object.keys(D).forEach(function(k){ s[k] = D[k]; });
-  visao = 'comp';
+  visao = 'comp'; sens = 'yield';
   var h = location.hash.replace(/^#/, '');
   if (h) h.split('&').forEach(function(kv){
     var a = kv.split('='); var k = decodeURIComponent(a[0]);
     var v = decodeURIComponent(a[1] || '');
     if (k === 'visao') { if (VISOES.indexOf(v) >= 0) visao = v; return; }
+    if (k === 'sens') { if (ESTUDOS.indexOf(v) >= 0) sens = v; return; }
     if (!(k in D)) return;
     s[k] = (k==='inicioFundo') ? v : (isNaN(parseFloat(v)) ? D[k] : parseFloat(v));
   });
@@ -306,6 +325,7 @@ function readHash(){
 function writeHash(){
   var parts = [];
   if (visao !== 'comp') parts.push('visao=' + visao);
+  if (sens !== 'yield') parts.push('sens=' + sens);
   Object.keys(D).forEach(function(k){
     var ch = k==='inicioFundo' ? state[k] !== D[k] : Math.abs(state[k]-D[k]) > 1e-12;
     if (ch) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(state[k]));
@@ -320,6 +340,90 @@ function kpis(list){
   return list.map(function(k){ return '<div class="kpi ' + k[0] + '"><div class="l">' + k[1] + '</div><div class="v">' + k[2] + '</div><div class="d">' + k[3] + '</div></div>'; }).join('');
 }
 function vsMeta(y, meta){ var g = y - meta; return (g>=0?'acima':'abaixo') + ' da meta em ' + nf2.format(Math.abs(g)*100) + ' p.p.'; }
+
+// ---------- sensibilidade: estudo escolhido nos botões × visão
+var nf1 = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+function sinal(x){ return x < 0 ? '−' : ''; }
+var FMT = {
+  pct: function(v){ return sinal(v) + nf2.format(Math.abs(v)*100) + '%'; },
+  pp:  function(v){ return sinal(v) + nf2.format(Math.abs(v)*100); },
+  mi:  function(v){ return sinal(v) + nf1.format(Math.abs(v)/1e6); },
+  n0:  function(v){ return sinal(v) + nf0.format(Math.abs(v)); },
+  x:   function(v){ return nf2.format(v) + 'x'; }
+};
+var SEQ = [-3,-2,-1,0,1,2,3];
+var EIXOS = {
+  aluguel: { k:'aluguel', rot:'aluguel', vals:function(p){ return SEQ.map(function(d){ return +(p.aluguel + d).toFixed(2); }); }, fmt:function(v){ return nf2.format(v); } },
+  obra:    { k:'custoObra', rot:'obra', vals:function(p){ return SEQ.map(function(d){ return p.custoObra + 100*d; }); }, fmt:function(v){ return nf0.format(v); } },
+  terreno: { k:'terreno', rot:'terreno (R$ mi)', vals:function(p){ return SEQ.map(function(d){ return p.terreno * (1 + 0.1*d); }); }, fmt:function(v){ return nf1.format(v/1e6); } },
+  cap:     { k:'capSaida', rot:'cap de saída', vals:function(p){ return SEQ.map(function(d){ return +(p.capSaida + 0.005*d).toFixed(6); }); }, fmt:function(v){ return nf1.format(v*100) + '%'; } },
+  ano:     { k:'anoVenda', rot:'ano da venda', vals:function(p){ return SEQ.map(function(d){ return Math.round(p.anoVenda) + d; }); }, fmt:function(v){ return 'ano ' + v; } }
+};
+// v(x, veículo) → número do cenário; null = sem valor ("—"). cor: pinta pelo yield do cenário contra a meta.
+var SENS = {
+  yield:  { nome:'yield líquido on cost', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
+            v:function(x, k){ return k === 'spe' ? x.spe.yield : x.yieldFII; } },
+  espaco: { nome:'espaço para fee até a meta', un:'R$ mi', eixos:['aluguel','obra'], fmt:'mi', dfmt:'mi', cor:true,
+            v:function(x, k){ return k === 'spe' ? x.spe.espaco : x.espaco; } },
+  m2:     { nome:'custo por m² do investidor', un:'R$/m² de ABL', eixos:['terreno','obra'], fmt:'n0', dfmt:'n0',
+            v:function(x, k){ return k === 'spe' ? x.spe.custoM2 : x.custoM2; } },
+  cap:    { nome:'cap rate bruto', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
+            v:function(x, k){ return k === 'spe' ? x.spe.capBruto : x.capBruto; } },
+  tir:    { nome:'TIR real do investidor', un:'% a.a.', eixos:['cap','ano'], fmt:'pct', soFII:true,
+            v:function(x){ return x.venda ? x.venda.tir : null; } },
+  moic:   { nome:'MOIC do investidor', un:'x', eixos:['cap','ano'], fmt:'x', soFII:true,
+            v:function(x){ return x.venda ? x.venda.moic : null; } }
+};
+
+function renderSens(r, s){
+  var p = r.p, E = SENS[sens], L = EIXOS[E.eixos[0]], C = EIXOS[E.eixos[1]];
+  [].forEach.call(document.querySelectorAll('.sens button'), function(b){
+    b.setAttribute('aria-pressed', b.getAttribute('data-sens') === sens ? 'true' : 'false');
+  });
+  var pendente = E.soFII && visao !== 'fii', dif = visao === 'comp';
+  var veic = visao === 'spe' ? 'spe' : 'fii';
+  var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (sens === 'yield' || sens === 'espaco' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[visao];
+  var un = (sens === 'espaco' || sens === 'm2') ? ' (' + E.un + ')' : '';
+  document.getElementById('h-mx').textContent = 'Sensibilidade — ' + E.nome + quem + (dif && !pendente ? ', SPE − FII (' + E.un + ')' : un);
+  document.getElementById('mx-aviso').hidden = !pendente;
+  document.getElementById('mx-wrap').hidden = pendente;
+  var cor = E.cor && !dif && !pendente;
+  document.getElementById('mx-legenda').hidden = pendente;
+  document.getElementById('mx-legenda').innerHTML = (cor ? '<span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span>' : '')
+    + '<span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span>';
+  var semUn = function(t){ return t.replace(/ \(.*\)$/, ''); };
+  var sub = pendente ? '' : semUn(L.rot).charAt(0).toUpperCase() + semUn(L.rot).slice(1) + ' (linhas) × ' + semUn(C.rot) + ' (colunas), com as demais premissas da esquerda.';
+  if (dif && !pendente) sub += ' Cada célula é a SPE menos o FII.';
+  if (E.soFII && !pendente) sub += r.venda
+    ? ' Caso-base: venda em ' + ym(r.venda.mes) + ' por ' + mi2(r.venda.valor) + ' (custo de venda de ' + mi2(-r.venda.custo) + '); TIR real de '
+      + pct(r.venda.tir) + ' a.a.; MOIC de ' + nf2.format(r.venda.moic) + 'x.'
+    : ' No caso-base, a venda não cai depois do ano estabilizado (que termina em ' + ym(r.periodo.fim) + '): ajuste o ano da venda.';
+  document.getElementById('sub-mx').textContent = sub;
+  if (pendente) { document.getElementById('t-mx').innerHTML = ''; return; }
+
+  var lin = L.vals(p), col = C.vals(p);
+  var X = '<thead><tr><th>' + L.rot + ' ↓ ' + C.rot + ' →</th>' + col.map(function(o){ return '<th>' + C.fmt(o) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  lin.forEach(function(a, i){
+    X += '<tr><td><b>' + L.fmt(a) + '</b></td>';
+    col.forEach(function(o, j){
+      var cls = (i === 3 && j === 3) ? ' base' : '', txt = '—';
+      var valido = !((L.k === 'anoVenda' && a < 1) || (C.k === 'anoVenda' && o < 1) || (L.k === 'capSaida' && a <= 0));
+      if (valido) {
+        var t = {}; for (var k in state) t[k] = state[k]; t[L.k] = a; t[C.k] = o;
+        var x = Engine.simulate(t), v;
+        if (dif) { var a1 = E.v(x, 'spe'), a0 = E.v(x, 'fii'); v = (a1 === null || a0 === null) ? null : a1 - a0; }
+        else v = E.v(x, veic);
+        if (v !== null && isFinite(v)) {
+          txt = FMT[dif ? E.dfmt : E.fmt](v);
+          if (cor) { var y = veic === 'spe' ? x.spe.yield : x.yieldFII; cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + cls; }
+        }
+      }
+      X += '<td class="' + cls + '">' + txt + '</td>';
+    });
+    X += '</tr>';
+  });
+  document.getElementById('t-mx').innerHTML = X + '</tbody>';
+}
 
 // visão → cartões e grupos de premissas visíveis, botão ativo
 function applyVisao(){
@@ -425,25 +529,7 @@ function render(){
   M += row(['Cap rate bruto atual'].concat(cel(function(c){ return pct(c.capBruto); })), 'sub');
   document.getElementById('t-meta').innerHTML = M + '</tbody>';
 
-  // matriz de sensibilidade (só nas visões individuais)
-  if (visao !== 'comp') {
-    var yOf = visao === 'spe' ? function(x){ return x.spe.yield; } : function(x){ return x.yieldFII; };
-    document.getElementById('h-mx').textContent = visao === 'spe' ? 'Sensibilidade — yield líquido da SPE (carga ' + s.ano + ')' : 'Sensibilidade — yield líquido do fundo';
-    var al = [-3,-2,-1,0,1,2,3].map(function(d){ return +(p.aluguel + d).toFixed(2); });
-    var ob = [-300,-200,-100,0,100,200,300].map(function(d){ return p.custoObra + d; });
-    var X = '<thead><tr><th>aluguel ↓ obra →</th>' + ob.map(function(o){ return '<th>' + nf0.format(o) + '</th>'; }).join('') + '</tr></thead><tbody>';
-    al.forEach(function(a, i){
-      X += '<tr><td><b>' + nf2.format(a) + '</b></td>';
-      ob.forEach(function(o, j){
-        var t = {}; for (var k in state) t[k] = state[k]; t.aluguel = a; t.custoObra = o;
-        var y = yOf(Engine.simulate(t));
-        var cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + (i===3 && j===3 ? ' base' : '');
-        X += '<td class="' + cls + '">' + nf2.format(y*100) + '%</td>';
-      });
-      X += '</tr>';
-    });
-    document.getElementById('t-mx').innerHTML = X + '</tbody>';
-  }
+  renderSens(r, s);
 
   // abertura do capital
   var af = r.abertura, aS = r.aberturaSPE, uf = ym(r.periodo.ultimaChamada), us = ym(r.periodo.ultimaChamadaSPE);
@@ -477,6 +563,9 @@ function schedule(){ clearTimeout(timer); timer = setTimeout(render, 120); }
 
 [].forEach.call(document.querySelectorAll('nav.visoes button'), function(b){
   b.addEventListener('click', function(){ visao = b.getAttribute('data-visao'); render(); });
+});
+[].forEach.call(document.querySelectorAll('.sens button'), function(b){
+  b.addEventListener('click', function(){ sens = b.getAttribute('data-sens'); render(); });
 });
 window.addEventListener('hashchange', function(){ state = readHash(); fillInputs(); render(); });
 document.getElementById('reset').addEventListener('click', function(){
