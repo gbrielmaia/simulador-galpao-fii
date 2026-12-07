@@ -12,7 +12,7 @@ Sensibilidade com cinco estudos nos botões acima da matriz: yield, custo por m�
 - `tests/run.js` — motor: paridade com a planilha e fluxo da SPE (`node tests/run.js`).
 - `tests/golden_planilha_tir_moic.json` — as matrizes de TIR e MOIC da planilha, para a paridade.
 - `tests/ui.js` — interface pelo Chrome headless (`node tests/ui.js`).
-- `pdf.js` — botão **Baixar PDF**: o cenário da tela num PDF limpo (A4 em pé, sem link), com os números lidos da tela já calculada e as premissas da visão.
+- `pdf.js` — botão **Baixar PDF**: o cenário da tela num PDF limpo (A4 em pé, sem link), com os números lidos da tela já calculada e as premissas da visão (mais a linha calculada da obra total com extras e contingência). A última página traz todos os estudos de sensibilidade da visão em quadrantes, numa página só, montados pela mesma função da matriz da tela (`montarSens`), seja qual for o botão escolhido.
 - `vendor/` — jsPDF 4.2.1 e jspdf-autotable 5.0.9 (licença MIT, em `vendor/LICENSE-*`), carregados só no clique.
 - `assets/pdf-recursos.js` — fontes Hanken Grotesk e Syne (licença OFL) e o lockup branco em base64, gerado por `node tools/gerar_recursos_pdf.js <pasta-das-fontes>`; também carrega só no clique.
 - `tests/pdf.js` — o PDF gerado no Chrome headless (`node tests/pdf.js`; com `PDF_SAIDA=<pasta>` grava os PDFs de prova); `tests/pdf_unidades.js` — valor + unidade das premissas; `tests/recursos.js` — biblioteca, fontes e logo.

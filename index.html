@@ -376,37 +376,35 @@ var SENS = {
             v:function(x){ return x.venda ? x.venda.moic : null; } }
 };
 
-function renderSens(r, s){
-  var p = r.p, E = SENS[sens], L = EIXOS[E.eixos[0]], C = EIXOS[E.eixos[1]];
-  [].forEach.call(document.querySelectorAll('.sens button'), function(b){
-    b.setAttribute('aria-pressed', b.getAttribute('data-sens') === sens ? 'true' : 'false');
-  });
-  var pendente = E.soFII && visao !== 'fii', dif = visao === 'comp';
-  var veic = visao === 'spe' ? 'spe' : 'fii';
-  var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (sens === 'yield' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[visao];
-  var un = sens === 'm2' ? ' (' + E.un + ')' : '';
-  document.getElementById('h-mx').textContent = 'Sensibilidade — ' + E.nome + quem + (dif && !pendente ? ', SPE − FII (' + E.un + ')' : un);
-  document.getElementById('mx-aviso').hidden = !pendente;
-  document.getElementById('mx-wrap').hidden = pendente;
+// Um estudo numa visão, como dados: a tela desenha o estudo escolhido; o PDF, todos (quadrantes numa página).
+// pendente: o estudo não existe nessa visão (TIR e MOIC fora do FII). cabecalho[0] traz as setas da tela.
+function montarSens(r, s, est, vis){
+  var p = r.p, E = SENS[est], L = EIXOS[E.eixos[0]], C = EIXOS[E.eixos[1]];
+  var pendente = !!(E.soFII && vis !== 'fii'), dif = vis === 'comp';
+  var veic = vis === 'spe' ? 'spe' : 'fii';
+  var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (est === 'yield' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[vis];
+  var un = est === 'm2' ? ' (' + E.un + ')' : '';
+  var nome = E.nome + quem + (dif && !pendente ? ', SPE − FII (' + E.un + ')' : un);
   var cor = E.cor && !dif && !pendente;
-  document.getElementById('mx-legenda').hidden = pendente;
-  document.getElementById('mx-legenda').innerHTML = (cor ? '<span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span>' : '')
-    + '<span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span>';
   var semUn = function(t){ return t.replace(/ \(.*\)$/, ''); };
-  var sub = pendente ? '' : semUn(L.rot).charAt(0).toUpperCase() + semUn(L.rot).slice(1) + ' (linhas) × ' + semUn(C.rot) + ' (colunas), com as demais premissas da esquerda.';
+  var eixos = pendente ? '' : semUn(L.rot).charAt(0).toUpperCase() + semUn(L.rot).slice(1) + ' (linhas) × ' + semUn(C.rot) + ' (colunas)';
+  var sub = pendente ? '' : eixos + ', com as demais premissas da esquerda.';
   if (dif && !pendente) sub += ' Cada célula é a SPE menos o FII.';
-  if (E.soFII && !pendente) sub += r.venda
-    ? ' Caso-base: venda em ' + ym(r.venda.mes) + ' por ' + mi2(r.venda.valor) + ' (custo de venda de ' + mi2(-r.venda.custo) + '); '
+  var venda = '';
+  if (E.soFII && !pendente) venda = r.venda
+    ? 'Caso-base: venda em ' + ym(r.venda.mes) + ' por ' + mi2(r.venda.valor) + ' (custo de venda de ' + mi2(-r.venda.custo) + '); '
       + (r.venda.tir === null ? 'sem TIR (o fluxo do investidor não muda de sinal)' : 'TIR real de ' + pct(r.venda.tir) + ' a.a.')
       + '; MOIC de ' + nf2.format(r.venda.moic) + 'x.'
-    : ' No caso-base, a venda não cai depois do ano estabilizado (que termina em ' + ym(r.periodo.fim) + '): ajuste o ano da venda.';
-  document.getElementById('sub-mx').textContent = sub;
-  if (pendente) { document.getElementById('t-mx').innerHTML = ''; return; }
+    : 'No caso-base, a venda não cai depois do ano estabilizado (que termina em ' + ym(r.periodo.fim) + '): ajuste o ano da venda.';
+  if (venda) sub += ' ' + venda;
+  var M = { estudo: est, nome: nome, titulo: 'Sensibilidade — ' + nome, sub: sub, eixos: eixos, venda: venda,
+    pendente: pendente, cor: cor, dif: dif, cabecalho: null, linhas: [] };
+  if (pendente) return M;
 
   var lin = L.vals(p), col = C.vals(p);
-  var X = '<thead><tr><th>' + L.rot + ' ↓ ' + C.rot + ' →</th>' + col.map(function(o){ return '<th>' + C.fmt(o) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  M.cabecalho = [L.rot + ' ↓ ' + C.rot + ' →'].concat(col.map(function(o){ return C.fmt(o); }));
   lin.forEach(function(a, i){
-    X += '<tr><td><b>' + L.fmt(a) + '</b></td>';
+    var celulas = [L.fmt(a)], marcas = [''];
     col.forEach(function(o, j){
       var cls = (i === 3 && j === 3) ? ' base' : '', txt = '—';
       var valido = !((L.k === 'anoVenda' && a < 1) || (C.k === 'anoVenda' && o < 1) || (L.k === 'capSaida' && a <= 0));
@@ -420,8 +418,30 @@ function renderSens(r, s){
           if (cor) { var y = veic === 'spe' ? x.spe.yield : x.yieldFII; cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + cls; }
         } else if (E.soFII && x.venda) txt = 's/ TIR';  // a venda existe, mas o fluxo do investidor não muda de sinal
       }
-      X += '<td class="' + cls + '">' + txt + '</td>';
+      celulas.push(txt); marcas.push(cls);
     });
+    M.linhas.push({ celulas: celulas, marcas: marcas });
+  });
+  return M;
+}
+
+function renderSens(r, s){
+  var M = montarSens(r, s, sens, visao);
+  [].forEach.call(document.querySelectorAll('.sens button'), function(b){
+    b.setAttribute('aria-pressed', b.getAttribute('data-sens') === sens ? 'true' : 'false');
+  });
+  document.getElementById('h-mx').textContent = M.titulo;
+  document.getElementById('mx-aviso').hidden = !M.pendente;
+  document.getElementById('mx-wrap').hidden = M.pendente;
+  document.getElementById('mx-legenda').hidden = M.pendente;
+  document.getElementById('mx-legenda').innerHTML = (M.cor ? '<span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span>' : '')
+    + '<span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span>';
+  document.getElementById('sub-mx').textContent = M.sub;
+  if (M.pendente) { document.getElementById('t-mx').innerHTML = ''; return; }
+  var X = '<thead><tr><th>' + M.cabecalho[0] + '</th>' + M.cabecalho.slice(1).map(function(c){ return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+  M.linhas.forEach(function(l){
+    X += '<tr><td><b>' + l.celulas[0] + '</b></td>';
+    for (var j = 1; j < l.celulas.length; j++) X += '<td class="' + l.marcas[j] + '">' + l.celulas[j] + '</td>';
     X += '</tr>';
   });
   document.getElementById('t-mx').innerHTML = X + '</tbody>';
@@ -543,7 +563,7 @@ function render(){
   A += row(['ITBI'].concat(ab(function(a){ return brl(a.itbi); })));
   A += row(['Obra'].concat(ab(function(a){ return brl(a.obra); })));
   if (some(function(a){ return a.fee; })) A += row(['Fee de desenvolvimento'].concat(ab(function(a){ return brl(a.fee); })));
-  A += row([visao === 'spe' ? 'Custos legais da estruturação e da compra' : 'Estruturação e custos legais'].concat(ab(function(a){ return brl(a.estruturacao); })));
+  A += row([visao === 'spe' ? 'Custos legais da estruturação e da compra' : 'Estruturação do Fundo'].concat(ab(function(a){ return brl(a.estruturacao); })));
   A += row([{ fii:'IPTU do terreno e taxas do fundo até a última chamada', spe:'IPTU do terreno, custos da SPE e tributos até a última chamada',
     comp:'IPTU do terreno e custos do veículo até a última chamada' }[visao]].concat(ab(function(a){ return brl(a === aS ? a.iptuCustosTributos : a.iptuTaxas); })));
   if (some(function(a){ return a.aluguelDist; })) A += row(['(−) Aluguel recebido e distribuições até lá'].concat(ab(function(a){ return brl(a.aluguelDist); })));
@@ -581,17 +601,25 @@ document.getElementById('share').addEventListener('click', function(){
   else prompt('Copie o link:', url);
 });
 // ---------- PDF do cenário: as premissas da visão vão daqui para o pdf.js; o resto ele lê da tela já renderizada
+// obra total com extras e contingência (a mesma conta do motor, antes do INCC), logo depois da contingência
+function obraTotal(p){ return p.abl * p.custoObra * (1 + p.contingencia); }
 function contextoPDF(){
   var premissas = [];
   GROUPS.forEach(function(g){
     if ((' ' + g[4] + ' ').indexOf(' ' + visao + ' ') < 0) return;
-    premissas.push({ grupo: g[0], itens: g[2].map(function(f){
+    var itens = [];
+    g[2].forEach(function(f){
       var k = f[0], v = state[k], mes = f[3] === 'month';
-      return { rotulo: f[1], valor: mes ? String(v).split('-').reverse().join('/') : toDisplay(k, v),
-        unidade: mes ? '' : f[2], alterada: alterada(k) };
-    }) });
+      itens.push({ rotulo: f[1], valor: mes ? String(v).split('-').reverse().join('/') : toDisplay(k, v),
+        unidade: mes ? '' : f[2], alterada: alterada(k) });
+      if (k === 'contingencia') itens.push({ rotulo: '(=) Obra total com extras e contingência' + (state.incc ? ', antes do INCC' : ''),
+        valor: nf0.format(obraTotal(state)), unidade: 'R$', alterada: Math.abs(obraTotal(state) - obraTotal(D)) > 0.5, calculada: true });
+    });
+    premissas.push({ grupo: g[0], itens: itens });
   });
-  return { visao: visao, data: new Date(), premissas: premissas };
+  var r = Engine.simulate(state);
+  return { visao: visao, data: new Date(), premissas: premissas,
+    sensibilidades: ESTUDOS.map(function(e){ return montarSens(r, r.spe, e, visao); }) };
 }
 window.Simulador = { contextoPDF: contextoPDF };
 document.getElementById('pdf').addEventListener('click', function(){

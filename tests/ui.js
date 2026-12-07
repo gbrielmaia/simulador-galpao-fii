@@ -175,5 +175,12 @@ t('custos legais em Imóvel e obra', function () {
   assert.ok(g && /id="i-legais"/.test(g[0]), 'campo legais dentro de Imóvel e obra');
 });
 
+t('abertura — "Estruturação do Fundo" no FII; na SPE, os custos legais', function () {
+  var ab = function (h) { return h.match(/<table[^>]*id="t-ab"[^>]*>[\s\S]*?<\/table>/)[0]; };
+  assert.ok(/<td>Estruturação do Fundo<\/td>/.test(ab(H.fii)), 'FII');
+  assert.ok(!/Estruturação e custos legais/.test(ab(H.fii) + ab(H.comp)), 'termo antigo');
+  assert.ok(/<td>Custos legais da estruturação e da compra<\/td>/.test(ab(H.spe)), 'SPE');
+});
+
 console.log('\n' + (total - falhas) + '/' + total + ' passaram');
 process.exit(falhas ? 1 : 0);

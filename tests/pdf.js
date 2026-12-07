@@ -67,7 +67,8 @@ var GERA = "window.addEventListener('load', function () { setTimeout(function ()
   + "  try { SimPDF.gerar(Simulador.contextoPDF(), { salvar: false }).then(function (r) {"
   + "    var b = document.querySelector('#t-mx td.base');"
   + "    var o = { modelo: r.modelo, nome: r.nome, layout: r.layout, pdf: r.doc.output('datauristring'), base: b ? b.textContent : null,"
-  + "      hero: document.querySelector('#kpis .kpi.hero .v').textContent, telaKpis: document.querySelectorAll('#kpis .kpi').length };"
+  + "      hero: document.querySelector('#kpis .kpi.hero .v').textContent, telaKpis: document.querySelectorAll('#kpis .kpi').length,"
+  + "      paginas: r.doc.getNumberOfPages() };"
   + "    fim(btoa(unescape(encodeURIComponent(JSON.stringify(o)))));"
   + "  }, function (e) { fim('ERRO ' + e); }); } catch (e) { fim('ERRO ' + e); }"
   + "}, 300); });";
@@ -133,7 +134,8 @@ function t(nome, fn) {
   catch (e) { falhas++; console.log('FAIL ' + nome + '\n     ' + e.message); }
 }
 
-var HASHES = { fii: '#visao=fii', comp32: '#visao=comp&aluguel=32', speTir: '#visao=spe&sens=tir', padrao: '' };
+var HASHES = { fii: '#visao=fii', comp32: '#visao=comp&aluguel=32', speTir: '#visao=spe&sens=tir', padrao: '',
+  obra: '#visao=fii&custoObra=2300&sens=moic' };
 var G = {}, DOM = {};
 Object.keys(HASHES).forEach(function (k) {
   try {
@@ -158,11 +160,50 @@ t('visao_fii — nome, indicadores, premissas da visão e blocos da tela', funct
     ['Imóvel e obra', 'Locação', 'Taxas do fundo', 'Investidor', 'Venda — TIR e MOIC']);
   assert.ok(!itens(m).some(function (i) { return i.alterada; }), 'nenhuma premissa alterada no caso-base');
   assert.deepStrictEqual(m.blocos.map(function (b) { return b.titulo; }), ['Ano estabilizado — fundo (FII)',
-    'Yield líquido meta — qual cap bruto o fundo precisa', 'Sensibilidade — yield líquido on cost do fundo',
-    'Abertura do capital integralizado']);
+    'Yield líquido meta — qual cap bruto o fundo precisa', 'Abertura do capital integralizado'], 'a matriz sai do fluxo e vai para a página de sensibilidades');
+  assert.strictEqual(centro(m.sensibilidades[0]), o.base, 'centro da matriz de yield igual ao da tela');
+});
+
+// a célula do cenário atual (marca "base") de um estudo
+function centro(s) {
   var base = null;
-  m.blocos[2].tabela.linhas.forEach(function (l) { l.marcas.forEach(function (mc, j) { if (/\bbase\b/.test(mc)) base = l.celulas[j]; }); });
-  assert.strictEqual(base, o.base, 'centro da matriz igual ao da tela');
+  s.tabela.linhas.forEach(function (l) { l.marcas.forEach(function (mc, j) { if (/\bbase\b/.test(mc)) base = l.celulas[j]; }); });
+  return base;
+}
+function sens(o) { return o.layout.filter(function (b) { return b.titulo === 'Sensibilidades'; })[0]; }
+
+t('sensibilidades_fii — os cinco estudos dos botões, todos com matriz, numa página só (2 × 3, o sexto é a venda)', function () {
+  var o = g('fii'), ss = o.modelo.sensibilidades;
+  assert.deepStrictEqual(ss.map(function (s) { return s.estudo; }), ['yield', 'm2', 'cap', 'tir', 'moic']);
+  ss.forEach(function (s) { assert.ok(!s.pendente && s.tabela && s.tabela.linhas.length === 7 && s.tabela.cabecalho.length === 8, s.estudo + ': matriz 7 × 7'); });
+  assert.deepStrictEqual(ss.map(function (s) { return s.titulo; }), ['Yield líquido on cost do fundo',
+    'Custo por m² do investidor do fundo (R$/m² de ABL)', 'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo']);
+  assert.deepStrictEqual(ss.map(centro), ['10,29%', '2.908', '12,38%', '11,89%', '1,70x'], 'centros = caso-base do motor');
+  var L = sens(o);
+  assert.ok(L, 'página de sensibilidades ausente');
+  assert.strictEqual(L.pagIni, L.pagFim, 'sensibilidades em mais de uma página');
+  assert.strictEqual(L.pagIni, o.paginas, 'a página de sensibilidades é a última');
+  assert.deepStrictEqual(L.quadrantes, ['Yield líquido on cost do fundo', 'Custo por m² do investidor do fundo (R$/m² de ABL)',
+    'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo', 'Venda no caso-base']);
+  assert.ok(L.colunas[0] === L.colunas[2] && L.colunas[1] === L.colunas[3] && L.colunas[0] < L.colunas[1], 'duas colunas: ' + L.colunas);
+});
+
+t('sensibilidades_independem_do_botao — com MOIC escolhido na tela, o PDF traz os cinco estudos', function () {
+  var o = g('obra'), ss = o.modelo.sensibilidades;
+  assert.deepStrictEqual(ss.map(function (s) { return s.estudo; }), ['yield', 'm2', 'cap', 'tir', 'moic']);
+  assert.strictEqual(centro(ss[4]), o.base, 'MOIC do PDF igual ao centro da tela');
+});
+
+t('obra_total — linha calculada logo depois de extras e contingência; negrito só se a obra mudou', function () {
+  ['fii', 'obra'].forEach(function (k) {
+    var gr = g(k).modelo.premissas[0], i = gr.itens.map(function (x) { return x.rotulo; }).indexOf('Extras e contingência');
+    var it = gr.itens[i + 1];
+    assert.ok(it && /^\(=\) Obra total com extras e contingência/.test(it.rotulo), k + ': linha da obra total ausente');
+    assert.strictEqual(it.calculada, true);
+    assert.strictEqual(it.unidade, 'R$');
+    assert.strictEqual(it.valor, k === 'fii' ? '68.862.103' : '73.088.526', k);
+    assert.strictEqual(it.alterada, k === 'obra', k + ': negrito');
+  });
 });
 
 t('sem_link — nenhum http no modelo, nenhuma anotação de link no PDF', function () {
@@ -184,7 +225,7 @@ t('pdf_valido — começa com %PDF- e tem página', function () {
 t('bloco_inteiro — título, tabela e legenda de cada bloco na mesma página', function () {
   Object.keys(HASHES).forEach(function (k) {
     var o = g(k);
-    assert.ok(Array.isArray(o.layout) && o.layout.length === o.modelo.blocos.length, k + ': layout ausente');
+    assert.ok(Array.isArray(o.layout) && o.layout.length === o.modelo.blocos.length + 1, k + ': layout ausente (blocos + sensibilidades)');
     o.layout.forEach(function (b) {
       assert.strictEqual(b.pagFim, b.pagIni, k + ': "' + b.titulo + '" começa na p. ' + b.pagIni + ' e termina na p. ' + b.pagFim);
     });
@@ -199,10 +240,12 @@ t('sem_espaco_no_kpi — o indicador de espaço para fee fica só na tela', func
   });
 });
 
-t('canto_da_matriz — sem setas, com ×', function () {
-  var c = g('fii').modelo.blocos[2].tabela.cabecalho[0];
-  assert.ok(!/[↓→]/.test(c), 'seta no canto: ' + c);
-  assert.ok(/×/.test(c), 'sem ×: ' + c);
+t('canto_da_matriz — sem setas, com ×, nos cinco estudos', function () {
+  g('fii').modelo.sensibilidades.forEach(function (s) {
+    var c = s.tabela.cabecalho[0];
+    assert.ok(!/[↓→]/.test(c), s.estudo + ': seta no canto: ' + c);
+    assert.ok(/×/.test(c), s.estudo + ': sem ×: ' + c);
+  });
 });
 
 t('alterada_negrito — só o aluguel do link vem marcado; comparativo com taxas e SPE', function () {
@@ -214,10 +257,24 @@ t('alterada_negrito — só o aluguel do link vem marcado; comparativo com taxas
   assert.ok(/_spe-x-fii_\d{4}-\d{2}-\d{2}\.pdf$/.test(o.nome), 'nome: ' + o.nome);
 });
 
-t('matriz_pendente — SPE em TIR: aviso no lugar da tabela', function () {
-  var b = g('speTir').modelo.blocos[2];
-  assert.strictEqual(b.tabela, null);
-  assert.ok(b.aviso && b.aviso.length > 20, 'aviso: ' + b.aviso);
+t('matriz_pendente — SPE: três matrizes e, no quarto quadrante, o aviso de TIR e MOIC', function () {
+  var o = g('speTir'), ss = o.modelo.sensibilidades;
+  assert.deepStrictEqual(ss.map(function (s) { return s.pendente; }), [false, false, false, true, true]);
+  ss.forEach(function (s) { assert.strictEqual(!s.tabela, s.pendente, s.estudo); });
+  assert.ok(o.modelo.avisoSens && /regra de tributação da venda/.test(o.modelo.avisoSens), 'aviso: ' + o.modelo.avisoSens);
+  var L = sens(o);
+  assert.deepStrictEqual(L.quadrantes.slice(3), ['TIR e MOIC']);
+  assert.strictEqual(L.quadrantes.length, 4);
+  assert.strictEqual(L.pagIni, L.pagFim);
+});
+
+t('comparativo — três matrizes da diferença SPE − FII, sem cor de meta', function () {
+  var ss = g('comp32').modelo.sensibilidades.filter(function (s) { return !s.pendente; });
+  assert.deepStrictEqual(ss.map(function (s) { return s.estudo; }), ['yield', 'm2', 'cap']);
+  ss.forEach(function (s) {
+    assert.ok(s.dif && !s.cor && /SPE − FII/.test(s.titulo), s.estudo + ': ' + s.titulo);
+    assert.ok(!s.tabela.linhas.some(function (l) { return l.marcas.some(function (mc) { return /\b(ok|mid)\b/.test(mc); }); }), s.estudo + ': cor de meta');
+  });
 });
 
 t('botao — "Baixar PDF" logo depois de "Copiar link"', function () {
@@ -235,7 +292,7 @@ t('clique_logo_depois_de_digitar — o PDF vê a tela já recalculada', function
   var r = JSON.parse(saida(pagina('#visao=fii', DIGITA)));
   assert.ok(r.visto !== null, 'gerar não foi chamado');
   assert.strictEqual(r.visto, r.depois, 'tela no clique (' + r.visto + ') ≠ tela recalculada (' + r.depois + ')');
-  assert.notStrictEqual(r.depois, '10,46%', 'o aluguel digitado não mudou o yield');
+  assert.notStrictEqual(r.depois, '10,29%', 'o aluguel digitado não mudou o yield');
 });
 
 t('falha_de_carga — aviso e botão de volta', function () {

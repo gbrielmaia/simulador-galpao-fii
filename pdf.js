@@ -1,12 +1,14 @@
 // Botão "Baixar PDF": o cenário da tela num PDF limpo (A4 em pé, identidade da casa, sem link).
-// Os números vêm só do que o render() já montou no DOM; as premissas da visão vêm do index.html
-// (Simulador.contextoPDF). A biblioteca (vendor/), as fontes e o logo (assets/pdf-recursos.js) carregam no 1º clique.
+// Os números vêm do que o render() já montou no DOM; as premissas da visão e os estudos de sensibilidade (todos os
+// dos botões, montados pela mesma função da tela) vêm do index.html (Simulador.contextoPDF). Os estudos vão numa
+// página própria, em quadrantes. A biblioteca (vendor/), as fontes e o logo (assets/pdf-recursos.js) carregam no 1º clique.
 (function (root) {
   'use strict';
   var D = root.document;
   var ROTULO = { spe: 'SPE', fii: 'FII', comp: 'SPE x FII' };
   var ARQ = { spe: 'spe', fii: 'fii', comp: 'spe-x-fii' };
-  var CARTOES = ['card-res', 'card-meta', 'card-mx', 'card-ab'];
+  var CARTOES = ['card-res', 'card-meta', 'card-ab'];   // a matriz da tela (card-mx) vira a página de sensibilidades
+  var CURTO = { yield: 'Yield', m2: 'Custo/m²', cap: 'Cap bruto', tir: 'TIR', moic: 'MOIC' };
   var COR = { ink: [20, 19, 16], corpo: [69, 66, 61], soft: [107, 104, 98], mute: [154, 149, 141], filete: [203, 198, 189],
     paper2: [228, 224, 217], destaque: [244, 243, 241], branco: [255, 255, 255] };
   // A4 em mm
@@ -34,14 +36,22 @@
     if (!t) return null;
     var tr = t.querySelector('thead tr');
     var cab = tr ? [].map.call(tr.children, txt) : null;
-    // a fonte não tem a seta para baixo: o canto da matriz vira "linhas × colunas"
-    if (cab && cab.length) cab[0] = cab[0].replace(/\s*↓\s*/, ' × ').replace(/\s*→\s*$/, '');
+    if (cab && cab.length) cab[0] = canto(cab[0]);
     var linhas = [].map.call(t.querySelectorAll('tbody tr'), function (r) {
       var tds = [].slice.call(r.children);
       return { celulas: tds.map(txt), classe: r.className || '', marcas: tds.map(function (td) { return td.className || ''; }),
         recuo: tds.length > 0 && /^ /.test(tds[0].textContent) };
     });
     return { cabecalho: cab, linhas: linhas };
+  }
+  // a fonte não tem a seta para baixo: o canto da matriz vira "linhas × colunas"
+  function canto(c) { return c.replace(/\s*↓\s*/, ' × ').replace(/\s*→\s*$/, ''); }
+  // um estudo de sensibilidade (montarSens do index.html) em texto, para um quadrante
+  function estudo(s) {
+    return { estudo: s.estudo, titulo: s.nome.charAt(0).toUpperCase() + s.nome.slice(1), eixos: s.eixos, venda: s.venda || '',
+      pendente: s.pendente, cor: s.cor, dif: s.dif,
+      tabela: s.pendente ? null : { cabecalho: [canto(s.cabecalho[0])].concat(s.cabecalho.slice(1)),
+        linhas: s.linhas.map(function (l) { return { celulas: l.celulas.slice(), classe: '', marcas: l.marcas.slice(), recuo: false }; }) } };
   }
   function bloco(s) {
     var wrap = s.querySelector('.tbl-wrap'), aviso = s.querySelector('#mx-aviso'), leg = s.querySelector('.legend');
@@ -70,6 +80,8 @@
       }),
       premissas: ctx.premissas,
       blocos: CARTOES.map(function (id) { return D.getElementById(id); }).filter(visivel).map(bloco),
+      sensibilidades: (ctx.sensibilidades || []).map(estudo),
+      avisoSens: txt(D.getElementById('mx-aviso')),
       notaMetodo: txt(D.querySelector('footer'))
     };
   }
@@ -154,6 +166,7 @@
           styles: { font: 'HankenSemi', fontSize: 6.6, textColor: COR.ink, cellPadding: { top: 2.0, bottom: 0.7, left: 0, right: 0 }, lineWidth: 0 } }]);
         g.itens.forEach(function (it) {
           var st = it.alterada ? { fontStyle: 'bold', textColor: COR.ink } : {};
+          if (it.calculada) st.textColor = COR.ink;   // conta feita com as premissas acima, não premissa
           body.push([{ content: it.rotulo, styles: st }, { content: valorComUnidade(it.valor, it.unidade), styles: st }]);
         });
       });
@@ -183,6 +196,7 @@
       layout.push({ titulo: b.titulo, pagIni: pagIni, pagFim: doc.getCurrentPageInfo().pageNumber });
       y += 7;
     });
+    if (m.sensibilidades.length) y = sensibilidades(m, layout);
     y = paragrafo(m.notaMetodo, y, 6.8, COR.mute);
 
     // rodapé de toda página
@@ -206,24 +220,28 @@
       if (b.nota) h += 1 + linhasDe(b.nota, 7) * 3.35;
       return h;
     }
-    function tabelaPDF(t, y0) {
+    // o = { x, w (largura; sem ela, a página inteira), tam, cab (corpo do cabeçalho), c0 (1ª coluna da matriz), pad, padX }
+    function tabelaPDF(t, y0, o) {
+      o = o || {};
+      var x = o.x || M, tam = o.tam || 7.5, pad = o.pad || 0.9, padX = o.padX || 1.5;
       var mx = t.linhas.some(function (l) { return l.marcas.some(function (mc) { return /\b(ok|mid|base)\b/.test(mc); }); })
         || (t.cabecalho && /×/.test(t.cabecalho[0] || ''));
       var body = t.linhas.map(function (l) { return l.celulas; });
-      doc.autoTable({ startY: y0, margin: { left: M, right: M, top: TOPO2, bottom: PH - LIMITE }, theme: 'plain',
+      doc.autoTable({ startY: y0, margin: { left: x, right: o.w ? PW - x - o.w : M, top: TOPO2, bottom: PH - LIMITE }, theme: 'plain',
+        tableWidth: o.w || 'auto',
         head: t.cabecalho ? [t.cabecalho.map(function (h) { return h.toUpperCase(); })] : undefined, body: body,
         showHead: 'everyPage', rowPageBreak: 'avoid',
-        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: 7.5, textColor: COR.corpo, cellPadding: { top: 0.9, bottom: 0.9, left: 1.5, right: 1.5 },
+        styles: { font: 'Hanken', fontStyle: 'normal', fontSize: tam, textColor: COR.corpo, cellPadding: { top: pad, bottom: pad, left: padX, right: padX },
           lineColor: COR.paper2, lineWidth: { bottom: 0.1 }, halign: mx ? 'center' : 'right', valign: 'middle' },
-        headStyles: { font: 'HankenSemi', fontStyle: 'normal', fontSize: 6.3, textColor: COR.mute, lineColor: COR.ink, lineWidth: { bottom: 0.35 }, valign: 'bottom' },
-        columnStyles: { 0: { halign: mx ? 'center' : 'left', cellWidth: mx ? 26 : 'auto' } },
+        headStyles: { font: 'HankenSemi', fontStyle: 'normal', fontSize: o.cab || 6.3, textColor: COR.mute, lineColor: COR.ink, lineWidth: { bottom: 0.35 }, valign: 'bottom' },
+        columnStyles: { 0: { halign: mx ? 'center' : 'left', cellWidth: mx ? (o.c0 || 26) : 'auto' } },
         didParseCell: function (h) {
           if (h.section !== 'body') return;
           var l = t.linhas[h.row.index], mc = l.marcas[h.column.index] || '', s = h.cell.styles;
           if (l.classe === 'tot') { s.fontStyle = 'bold'; s.textColor = COR.ink; s.lineWidth = { top: 0.15, bottom: 0.1 }; s.lineColor = COR.filete; }
-          if (l.classe === 'hl') { s.fontStyle = 'bold'; s.textColor = COR.ink; s.fillColor = COR.destaque; s.fontSize = 8; }
-          if (l.classe === 'sub') { s.textColor = COR.soft; s.fontSize = 7; }
-          if (l.recuo && h.column.index === 0) s.cellPadding = { top: 0.9, bottom: 0.9, left: 5, right: 1.5 };
+          if (l.classe === 'hl') { s.fontStyle = 'bold'; s.textColor = COR.ink; s.fillColor = COR.destaque; s.fontSize = tam + 0.5; }
+          if (l.classe === 'sub') { s.textColor = COR.soft; s.fontSize = tam - 0.5; }
+          if (l.recuo && h.column.index === 0) s.cellPadding = { top: pad, bottom: pad, left: 5, right: padX };
           if (mx && h.column.index === 0) s.fontStyle = 'bold';
           if (/\bok\b/.test(mc)) { s.fillColor = COR.ink; s.textColor = COR.branco; }
           if (/\bmid\b/.test(mc)) s.fillColor = COR.paper2;
@@ -235,6 +253,39 @@
           doc.rect(h.cell.x + 0.25, h.cell.y + 0.25, h.cell.width - 0.5, h.cell.height - 0.5);
         } });
       return doc.lastAutoTable.finalY;
+    }
+    // página de sensibilidades: os estudos da visão em quadrantes, duas colunas, numa página só. O quadrante que sobra
+    // leva a venda do caso-base (FII) ou o aviso de TIR e MOIC (SPE e comparativo). Fecha com a nota de método.
+    function sensibilidades(m, layout) {
+      doc.addPage();
+      var y = TOPO2, pag = doc.getCurrentPageInfo().pageNumber;
+      var ativos = m.sensibilidades.filter(function (s) { return !s.pendente; }), pend = m.sensibilidades.filter(function (s) { return s.pendente; });
+      fonte('Syne', 'bold', 10.5, COR.ink); doc.text('Sensibilidades', M, y + 3.5); y += 5.5;
+      y = paragrafo('Cada matriz varia duas premissas (linhas × colunas); as demais são as do cenário.'
+        + (ativos.some(function (s) { return s.dif; }) ? ' Cada célula é a SPE menos o FII.' : ''), y, 7.5, COR.soft) + 1.5;
+      y = legenda((ativos.some(function (s) { return s.cor; }) ? ['atinge a meta', 'a menos de 0,5 p.p. da meta'] : []).concat(['premissas atuais']), y) + 1;
+      var quads = ativos.map(function (s) { return { titulo: s.titulo, sub: s.eixos, tabela: s.tabela }; });
+      var venda = ativos.filter(function (s) { return s.venda; })[0];
+      if (pend.length) quads.push({ titulo: pend.map(function (s) { return CURTO[s.estudo]; }).join(' e '), texto: m.avisoSens });
+      else if (venda) quads.push({ titulo: 'Venda no caso-base', texto: venda.venda });
+      var gw = (W - 8) / 2, xs = [];
+      for (var i = 0; i < quads.length; i += 2) {
+        var fim = y;
+        for (var c = 0; c < 2 && quads[i + c]; c++) { var x = M + c * (gw + 8); xs.push(x); fim = Math.max(fim, quadrante(quads[i + c], x, y, gw)); }
+        y = fim + 6;
+      }
+      layout.push({ titulo: 'Sensibilidades', pagIni: pag, pagFim: doc.getCurrentPageInfo().pageNumber,
+        quadrantes: quads.map(function (q) { return q.titulo; }), colunas: xs });
+      return y + 1;
+    }
+    function quadrante(q, x, y, w) {
+      fonte('Syne', 'bold', 8.5, COR.ink);
+      doc.splitTextToSize(q.titulo, w).forEach(function (l) { doc.text(l, x, y + 3); y += 3.8; });
+      y += 0.4;
+      if (q.sub) { fonte('Hanken', 'normal', 6.8, COR.soft); doc.splitTextToSize(q.sub, w).forEach(function (l) { doc.text(l, x, y + 2.4); y += 3.0; }); y += 0.8; }
+      if (q.tabela) y = tabelaPDF(q.tabela, y, { x: x, w: w, tam: 6.8, cab: 5.4, c0: 16, pad: 0.8, padX: 0.5 });
+      if (q.texto) { fonte('Hanken', 'normal', 7.2, COR.corpo); doc.splitTextToSize(q.texto, w).forEach(function (l) { doc.text(l, x, y + 2.7); y += 3.5; }); }
+      return y;
     }
     function legenda(itens, y0) {
       y0 = cabe(y0, 6);
