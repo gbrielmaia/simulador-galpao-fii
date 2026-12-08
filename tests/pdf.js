@@ -178,7 +178,7 @@ t('sensibilidades_fii — os cinco estudos dos botões, todos com matriz, numa p
   ss.forEach(function (s) { assert.ok(!s.pendente && s.tabela && s.tabela.linhas.length === 7 && s.tabela.cabecalho.length === 8, s.estudo + ': matriz 7 × 7'); });
   assert.deepStrictEqual(ss.map(function (s) { return s.titulo; }), ['Yield líquido on cost do fundo',
     'Custo por m² do investidor do fundo (R$/m² de ABL)', 'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo']);
-  assert.deepStrictEqual(ss.map(centro), ['10,29%', '2.908', '12,38%', '11,89%', '1,70x'], 'centros = caso-base do motor');
+  assert.deepStrictEqual(ss.map(centro), ['9,87%', '3.024', '11,90%', '10,93%', '1,63x'], 'centros = caso-base do motor');
   var L = sens(o);
   assert.ok(L, 'página de sensibilidades ausente');
   assert.strictEqual(L.pagIni, L.pagFim, 'sensibilidades em mais de uma página');
@@ -201,7 +201,7 @@ t('obra_total — linha calculada logo depois de extras e contingência; negrito
     assert.ok(it && /^\(=\) Obra total com extras e contingência/.test(it.rotulo), k + ': linha da obra total ausente');
     assert.strictEqual(it.calculada, true);
     assert.strictEqual(it.unidade, 'R$');
-    assert.strictEqual(it.valor, k === 'fii' ? '68.862.103' : '73.088.526', k);
+    assert.strictEqual(it.valor, k === 'fii' ? '72.065.000' : '73.088.526', k);
     assert.strictEqual(it.alterada, k === 'obra', k + ': negrito');
   });
 });
@@ -292,7 +292,7 @@ t('clique_logo_depois_de_digitar — o PDF vê a tela já recalculada', function
   var r = JSON.parse(saida(pagina('#visao=fii', DIGITA)));
   assert.ok(r.visto !== null, 'gerar não foi chamado');
   assert.strictEqual(r.visto, r.depois, 'tela no clique (' + r.visto + ') ≠ tela recalculada (' + r.depois + ')');
-  assert.notStrictEqual(r.depois, '10,29%', 'o aluguel digitado não mudou o yield');
+  assert.notStrictEqual(r.depois, '9,87%', 'o aluguel digitado não mudou o yield');
 });
 
 t('falha_de_carga — aviso e botão de volta', function () {

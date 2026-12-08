@@ -18,8 +18,9 @@ function soma(ab) {
 }
 
 // A paridade é com a planilha: as premissas em que o caso-base do site difere dela ficam fixadas aqui
-// (a participação de 90% voltou a ser igual à da planilha e fica só para registro).
-var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, adm: 0.0013, consultoria: 0.01, participacao: 0.9 };
+// (a obra e a participação de 90% voltaram a ser iguais às da planilha e ficam só para registro).
+var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, gestaoMin: 18000, adm: 0.0013,
+  consultoria: 0.01, estrGestora: 0, participacao: 0.9 };
 function sim(x) {
   var o = {}, k;
   for (k in PLANILHA) o[k] = PLANILHA[k];
@@ -29,18 +30,23 @@ function sim(x) {
 
 var base = sim({});
 
-t('caso_base_do_site — premissas do link de 07/12, com administração 0,20%, gestão 0,65% e participação 90%', function () {
+t('caso_base_do_site — premissas de 08/12: obra de R$ 2.300/m² com contingência, gestão mínima de R$ 20 mil, estruturação legal de R$ 400 mil', function () {
   var D = E.DEFAULTS;
-  assert.strictEqual(D.custoObra, 2167);
+  assert.strictEqual(D.custoObra, 2267.790979941229);
   assert.strictEqual(D.feeDev, 0);
   assert.strictEqual(D.gestao, 0.0065);
+  assert.strictEqual(D.gestaoMin, 20000);
   assert.strictEqual(D.adm, 0.002);
   assert.strictEqual(D.consultoria, 0);
+  assert.strictEqual(D.estrGestora, 400000);
   assert.strictEqual(D.participacao, 0.9);
   var r = E.simulate({});
-  perto(r.capital, 91.06e6, 0.005e6, 'capital');
-  perto(r.yieldFII, 0.1029, 0.00005, 'yield');
-  perto(r.custoM2, 2908, 0.5, 'custo por m²');
+  perto(r.custoObraTotal, 72065000, 0.01, 'obra total');
+  perto(r.abertura.estruturacao, 950000, 0.01, 'estruturação do fundo');
+  perto(r.aberturaSPE.estruturacao, 500000, 0.01, 'estruturação da SPE sem a linha do fundo');
+  perto(r.capital, 94.68e6, 0.005e6, 'capital');
+  perto(r.yieldFII, 0.0987, 0.00005, 'yield');
+  perto(r.custoM2, 3024, 0.5, 'custo por m²');
 });
 
 t('paridade_fii — capital, yield e espaço da planilha (B6, B18, B30)', function () {

@@ -1,8 +1,9 @@
 // Motor do simulador — FII de desenvolvimento de galpão logístico (build-to-suit).
 // Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
 // depois a conta do ano estabilizado e a comparação FUNDO × SPE.
-// O caso-base do site (DEFAULTS) difere da planilha em cinco premissas (obra, fee de desenvolvimento,
-// gestão, administração e consultoria); os testes de paridade rodam com as premissas da planilha.
+// O caso-base do site (DEFAULTS) difere da planilha em seis premissas (fee de desenvolvimento, gestão,
+// mínimo da gestão, administração, consultoria e estruturação legal); os testes de paridade rodam com as
+// premissas da planilha.
 (function (root) {
   'use strict';
 
@@ -16,7 +17,7 @@
   var DEFAULTS = {
     // imóvel e obra
     abl: 31308,              // m² construídos = ABL locada
-    custoObra: 2167,         // R$/m² — turn-key (planilha da contraparte: 2.267,79)
+    custoObra: 2267.790979941229,  // R$/m² — turn-key da contraparte; com a contingência, R$ 2.300/m² (Fase 1, C25)
     contingencia: 0.015,     // extras e contingência, % da obra
     feeDev: 0,               // fee de desenvolvimento, % da obra, nos 3 primeiros meses de obra (planilha: 2%)
     terreno: 20000000,       // R$, à vista
@@ -33,11 +34,11 @@
     corretagem: 1,           // nº de aluguéis ao corretor
     defasagem: 1,            // meses entre faturar e receber
     // fundo
-    gestao: 0.0065, gestaoMin: 18000,  // planilha: 0,3%
+    gestao: 0.0065, gestaoMin: 20000,  // planilha: 0,3%, mínimo de R$ 18 mil
     adm: 0.002, admMin: 15000,         // planilha: 0,13%
     consultoria: 0,                    // planilha: 1%
     auditoria: 40000, laudo: 20000,
-    estrGestora: 0, estrAdm: 50000, legais: 500000,
+    estrGestora: 400000, estrAdm: 50000, legais: 500000,  // estrGestora = "Estruturação legal", só no fundo (planilha: 0)
     caixaMin: 300000,
     meta: 0.105,
     participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar
