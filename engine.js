@@ -1,8 +1,8 @@
 // Motor do simulador — FII de desenvolvimento de galpão logístico (build-to-suit).
 // Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
 // depois a conta do ano estabilizado e a comparação FUNDO × SPE.
-// O caso-base do site (DEFAULTS) difere da planilha em seis premissas (fee de desenvolvimento, gestão,
-// mínimo da gestão, administração, consultoria e estruturação legal); os testes de paridade rodam com as
+// O caso-base do site (DEFAULTS) difere da planilha em cinco premissas (fee de desenvolvimento, gestão,
+// mínimo da gestão, administração e consultoria); os testes de paridade rodam com as
 // premissas da planilha.
 (function (root) {
   'use strict';
@@ -38,7 +38,7 @@
     adm: 0.002, admMin: 15000,         // planilha: 0,13%
     consultoria: 0,                    // planilha: 1%
     auditoria: 40000, laudo: 20000,
-    estrGestora: 400000, estrAdm: 50000, legais: 500000,  // estrGestora = "Estruturação legal", só no fundo (planilha: 0)
+    estrGestora: 0, estrAdm: 50000, legais: 500000,       // estrGestora = "Estruturação Chess"
     caixaMin: 300000,
     meta: 0.105,
     participacao: 0.9,       // parte do investidor no resultado; o desenvolvedor fica com o resto sem aportar

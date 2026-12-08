@@ -178,7 +178,7 @@ t('sensibilidades_fii — os cinco estudos dos botões, todos com matriz, numa p
   ss.forEach(function (s) { assert.ok(!s.pendente && s.tabela && s.tabela.linhas.length === 7 && s.tabela.cabecalho.length === 8, s.estudo + ': matriz 7 × 7'); });
   assert.deepStrictEqual(ss.map(function (s) { return s.titulo; }), ['Yield líquido on cost do fundo',
     'Custo por m² do investidor do fundo (R$/m² de ABL)', 'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo']);
-  assert.deepStrictEqual(ss.map(centro), ['9,87%', '3.024', '11,90%', '10,93%', '1,63x'], 'centros = caso-base do motor');
+  assert.deepStrictEqual(ss.map(centro), ['9,91%', '3.011', '11,95%', '11,04%', '1,64x'], 'centros = caso-base do motor');
   var L = sens(o);
   assert.ok(L, 'página de sensibilidades ausente');
   assert.strictEqual(L.pagIni, L.pagFim, 'sensibilidades em mais de uma página');
@@ -292,7 +292,7 @@ t('clique_logo_depois_de_digitar — o PDF vê a tela já recalculada', function
   var r = JSON.parse(saida(pagina('#visao=fii', DIGITA)));
   assert.ok(r.visto !== null, 'gerar não foi chamado');
   assert.strictEqual(r.visto, r.depois, 'tela no clique (' + r.visto + ') ≠ tela recalculada (' + r.depois + ')');
-  assert.notStrictEqual(r.depois, '9,87%', 'o aluguel digitado não mudou o yield');
+  assert.notStrictEqual(r.depois, '9,91%', 'o aluguel digitado não mudou o yield');
 });
 
 t('falha_de_carga — aviso e botão de volta', function () {
