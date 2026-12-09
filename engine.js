@@ -1,9 +1,10 @@
 // Motor do simulador — FII de desenvolvimento de galpão logístico (build-to-suit).
 // Reproduz a planilha do modelo: fluxo mensal do fundo até o fim do ano estabilizado,
 // depois a conta do ano estabilizado e a comparação FUNDO × SPE.
-// O caso-base do site (DEFAULTS) difere da planilha em cinco premissas (fee de desenvolvimento, gestão,
-// mínimo da gestão, administração e consultoria); os testes de paridade rodam com as
+// O caso-base do site (DEFAULTS) difere da planilha em seis premissas (fee de desenvolvimento, gestão,
+// mínimo da gestão, administração, mínimo da administração e consultoria); os testes de paridade rodam com as
 // premissas da planilha.
+// Custo por m²: capital ÷ (ABL × participação). O investidor paga o capital todo e fica só com a parte dele.
 (function (root) {
   'use strict';
 
@@ -35,7 +36,7 @@
     defasagem: 1,            // meses entre faturar e receber
     // fundo
     gestao: 0.0065, gestaoMin: 20000,  // planilha: 0,3%, mínimo de R$ 18 mil
-    adm: 0.002, admMin: 15000,         // planilha: 0,13%
+    adm: 0.002, admMin: 20000,         // planilha: 0,13%, mínimo de R$ 15 mil
     consultoria: 0,                    // planilha: 1%
     auditoria: 40000, laudo: 20000,
     estrGestora: 0, estrAdm: 50000, legais: 500000,       // estrGestora = "Estruturação Chess"
@@ -222,6 +223,7 @@
     var marginal = p.gestao * ((-stab.gestao) > 12 * p.gestaoMin ? 1 : 0)
                  + p.adm * ((-stab.adm) > 12 * p.admMin ? 1 : 0) + p.consultoria;
     var part = p.participacao;
+    var m2Inv = p.abl * part;   // m² que cabem ao investidor
     var devFII = -(1 - part) * netFII;
     var invFII = netFII + devFII;
     var espaco = K > 0 ? (part * netFII - p.meta * K) / (p.meta + part * marginal) : 0;
@@ -237,7 +239,7 @@
       var Kmeta = p.meta > 0 ? liquido / p.meta : 0;
       // capital próprio da SPE (fluxo sem taxas de fundo); o mesmo nas duas cargas de IBS/CBS
       return { ano: yearIbs, ibs: ibs, irCsll: irCsll, custos: custos, distribuivel: distribuivel, dev: dev, irDiv: irDiv,
-        liquido: liquido, capital: KS, capBruto: KS > 0 ? R / KS : 0, custoM2: p.abl > 0 ? KS / p.abl : 0,
+        liquido: liquido, capital: KS, capBruto: KS > 0 ? R / KS : 0, custoM2: m2Inv > 0 ? KS / m2Inv : 0,
         yield: KS > 0 ? liquido / KS : 0, custoVeiculo: R > 0 ? -(ibs + irCsll + custos + irDiv) / R : 0,
         capitalMeta: Kmeta, capMeta: Kmeta > 0 ? R / Kmeta : 0, espaco: Kmeta - KS };
     }
@@ -270,7 +272,7 @@
       espaco: espaco,
       capitalMetaFII: KmetaFII,
       capMetaFII: KmetaFII > 0 ? R / KmetaFII : 0,
-      custoM2: p.abl > 0 ? K / p.abl : 0,
+      custoM2: m2Inv > 0 ? K / m2Inv : 0,
       spe: spe(anoStab),
       spe2033: spe(2033),
       // TIR real e MOIC do investidor no FII; null se a venda não cai depois do ano estabilizado

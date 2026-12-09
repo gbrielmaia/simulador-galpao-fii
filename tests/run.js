@@ -20,7 +20,7 @@ function soma(ab) {
 // A paridade é com a planilha: as premissas em que o caso-base do site difere dela ficam fixadas aqui
 // (a obra e a participação de 90% voltaram a ser iguais às da planilha e ficam só para registro).
 var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, gestaoMin: 18000, adm: 0.0013,
-  consultoria: 0.01, participacao: 0.9 };
+  admMin: 15000, consultoria: 0.01, participacao: 0.9 };
 function sim(x) {
   var o = {}, k;
   for (k in PLANILHA) o[k] = PLANILHA[k];
@@ -30,22 +30,25 @@ function sim(x) {
 
 var base = sim({});
 
-t('caso_base_do_site — premissas de 08/12: obra de R$ 2.300/m² com contingência e gestão mínima de R$ 20 mil', function () {
+t('caso_base_do_site — premissas de 09/12: obra de R$ 2.300/m² com contingência, gestão e administração com mínimo de R$ 20 mil, custo do m² sobre a participação', function () {
   var D = E.DEFAULTS;
   assert.strictEqual(D.custoObra, 2267.790979941229);
   assert.strictEqual(D.feeDev, 0);
   assert.strictEqual(D.gestao, 0.0065);
   assert.strictEqual(D.gestaoMin, 20000);
   assert.strictEqual(D.adm, 0.002);
+  assert.strictEqual(D.admMin, 20000);
   assert.strictEqual(D.consultoria, 0);
   assert.strictEqual(D.estrGestora, 0);
   assert.strictEqual(D.participacao, 0.9);
   var r = E.simulate({});
   perto(r.custoObraTotal, 72065000, 0.01, 'obra total');
   perto(r.abertura.estruturacao, 550000, 0.01, 'estruturação do fundo');
-  perto(r.capital, 94.28e6, 0.005e6, 'capital');
-  perto(r.yieldFII, 0.0991, 0.00005, 'yield');
-  perto(r.custoM2, 3011.4, 0.5, 'custo por m²');
+  perto(r.capital, 94.35e6, 0.005e6, 'capital');
+  perto(r.yieldFII, 0.0986, 0.00005, 'yield');
+  perto(r.custoM2, 3348.5, 0.5, 'custo por m²');
+  perto(r.custoM2, r.capital / (r.p.abl * r.p.participacao), 1e-9, 'custo por m² = capital ÷ (ABL × participação)');
+  perto(r.spe.custoM2, r.capitalSPE / (r.p.abl * r.p.participacao), 1e-9, 'idem na SPE');
 });
 
 t('paridade_fii — capital, yield e espaço da planilha (B6, B18, B30)', function () {

@@ -366,7 +366,7 @@ var EIXOS = {
 var SENS = {
   yield:  { nome:'yield líquido on cost', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
             v:function(x, k){ return k === 'spe' ? x.spe.yield : x.yieldFII; } },
-  m2:     { nome:'custo por m² do investidor', un:'R$/m² de ABL', eixos:['terreno','obra'], fmt:'n0', dfmt:'n0',
+  m2:     { nome:'custo por m² do investidor', un:'R$/m²', eixos:['terreno','obra'], fmt:'n0', dfmt:'n0',
             v:function(x, k){ return k === 'spe' ? x.spe.custoM2 : x.custoM2; } },
   cap:    { nome:'cap rate bruto', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
             v:function(x, k){ return k === 'spe' ? x.spe.capBruto : x.capBruto; } },
@@ -483,7 +483,7 @@ function render(){
     ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), vsMeta(r.yieldFII, p.meta)],
     ['','Cap rate bruto', pct(r.capBruto), 'aluguel ÷ capital'],
     ['','Espaço para fee até a meta', mi2(r.espaco), r.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
-    ['','Capital integralizado', mi2(r.capital), 'R$ ' + nf0.format(r.custoM2) + '/m² de ABL'],
+    ['','Capital integralizado', mi2(r.capital), 'R$ ' + nf0.format(r.custoM2) + '/m² (' + nf0.format(p.participacao*100) + '% da ABL)'],
     ['','Cap bruto p/ a meta', pct(r.capMetaFII), 'aluguel ÷ capital da meta'],
     ['','Custo do veículo ÷ receita', pct(r.custoVeiculoFII), 'taxas do fundo no ano estabilizado']
   ];
@@ -491,7 +491,7 @@ function render(){
     ['hero','Yield líquido on cost — SPE', pct(s.yield), vsMeta(s.yield, p.meta) + ' (carga ' + s.ano + ')'],
     ['','Cap rate bruto', pct(s.capBruto), 'aluguel ÷ capital da SPE'],
     ['','Espaço para fee até a meta', mi2(s.espaco), s.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
-    ['','Capital integralizado', mi2(s.capital), 'R$ ' + nf0.format(s.custoM2) + '/m² de ABL'],
+    ['','Capital integralizado', mi2(s.capital), 'R$ ' + nf0.format(s.custoM2) + '/m² (' + nf0.format(p.participacao*100) + '% da ABL)'],
     ['','Cap bruto p/ a meta', pct(s.capMeta), 'aluguel ÷ capital da meta (carga ' + s.ano + ')'],
     ['','Yield com a carga cheia de 2033', pct(s3.yield), pp(s3.yield - s.yield) + ' vs. carga ' + s.ano]
   ];
