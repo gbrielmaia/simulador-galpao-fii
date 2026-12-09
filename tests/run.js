@@ -18,9 +18,9 @@ function soma(ab) {
 }
 
 // A paridade é com a planilha: as premissas em que o caso-base do site difere dela ficam fixadas aqui
-// (a obra e a participação de 90% voltaram a ser iguais às da planilha e ficam só para registro).
+// (a obra, a participação de 90% e o mínimo da administração, de R$ 20 mil desde 09/12, são iguais aos da planilha).
 var PLANILHA = { custoObra: 2267.790979941229, feeDev: 0.02, gestao: 0.003, gestaoMin: 18000, adm: 0.0013,
-  admMin: 15000, consultoria: 0.01, participacao: 0.9 };
+  consultoria: 0.01, participacao: 0.9 };
 function sim(x) {
   var o = {}, k;
   for (k in PLANILHA) o[k] = PLANILHA[k];
@@ -52,16 +52,17 @@ t('caso_base_do_site — premissas de 09/12: obra de R$ 2.300/m² com contingên
 });
 
 t('paridade_fii — capital, yield e espaço da planilha (B6, B18, B30)', function () {
-  perto(base.capital, 96224240.97, 0.01, 'capital');
-  perto(base.yieldFII, 0.09124896489844454, 1e-12, 'yield');
-  perto(base.espaco, -11338328.3221851, 0.01, 'espaço');
+  perto(base.capital, 96294690.58, 0.01, 'capital');
+  perto(base.yieldFII, 0.09061286841110905, 1e-12, 'yield');
+  perto(base.espaco, -11871502.867917731, 0.01, 'espaço');
+  perto(base.custoM2, 3417.468399273171, 1e-6, 'custo por m² do investidor (INDICADORES B26)');
 });
 
 t('paridade_resultado_spe — líquido do ano estabilizado (C17, D17)', function () {
   perto(base.spe.liquido, 8587274.75532242, 0.01, 'líquido carga 2029');
   perto(base.spe2033.liquido, 8165794.74441984, 0.01, 'líquido carga 2033');
   assert.strictEqual(base.spe.ano, 2029);
-  perto(base.spe.liquido / base.capital, 0.08924232260766482, 1e-12, 'yield SPE sobre o capital do fundo');
+  perto(base.spe.liquido / base.capital, 0.08917703254042088, 1e-12, 'yield SPE sobre o capital do fundo');
 });
 
 t('spe_capital_proprio — capital menor que o do fundo, yield sobre ele', function () {
@@ -101,8 +102,8 @@ t('paridade_tir_moic — venda no ano 6, cap 9%, custo 2,5% (INDICADORES B22, B2
   assert.ok(base.venda, 'venda ausente');
   perto(base.venda.valor, 125232000, 0.01, 'valor de venda');
   perto(base.venda.custo, -3130800, 0.01, 'custo de venda');
-  perto(base.venda.tir, 0.10056254031835565, 1e-9, 'TIR real');
-  perto(base.venda.moic, 1.5780791150834756, 1e-9, 'MOIC');
+  perto(base.venda.tir, 0.0999187378665305, 1e-9, 'TIR real');
+  perto(base.venda.moic, 1.5742202284220843, 1e-9, 'MOIC');
   assert.deepStrictEqual(base.venda.mes, { y: 2032, m: 12 });
 });
 
@@ -151,9 +152,9 @@ t('moic_sobre_todas_as_chamadas — com chamada depois do ano estabilizado (vac�
   var r = sim({ vacancia: 0.97 }), v = r.venda;
   // denominador = todas as chamadas até a venda (planilha: FLUXO G01!B33), maior que o capital do estabilizado
   assert.ok(v.moic > 0 && v.moic < 0.0352, 'MOIC ' + v.moic + ' deveria ficar abaixo de 0,0352 (o do capital só até o estabilizado)');
-  perto(v.moic, 0.033625429799109964, 1e-12, 'MOIC com todas as chamadas');
-  perto(v.tir, -0.5157035055613581, 1e-9, 'TIR com as chamadas depois do estabilizado no fluxo do investidor');
-  assert.ok(r.capital < 97408011.26 && r.capital > 97408011.24, 'capital do estabilizado inalterado');
+  perto(v.moic, 0.033458401258534484, 1e-12, 'MOIC com todas as chamadas');
+  perto(v.tir, -0.5192956035781255, 1e-9, 'TIR com as chamadas depois do estabilizado no fluxo do investidor');
+  assert.ok(r.capital < 97539740.99 && r.capital > 97539740.97, 'capital do estabilizado inalterado');
 });
 
 t('venda_no_ultimo_mes_do_estabilizado_sem_tir — a venda precisa cair depois dele (spec)', function () {
