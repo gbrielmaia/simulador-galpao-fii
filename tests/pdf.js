@@ -146,6 +146,13 @@ Object.keys(HASHES).forEach(function (k) {
     if (process.env.PDF_SAIDA) fs.writeFileSync(path.join(process.env.PDF_SAIDA, k + '.pdf'), o.bytes);
   } catch (e) { G[k] = { erro: e.message }; }
 });
+// o PDF de anexo de proposta: visão FII sem a meta de yield ({ semMeta: true })
+try {
+  DOM.fiiSemMeta = pagina('#visao=fii', GERA.replace('{ salvar: false }', '{ salvar: false, semMeta: true }'));
+  G.fiiSemMeta = JSON.parse(Buffer.from(saida(DOM.fiiSemMeta), 'base64').toString('utf8'));
+  G.fiiSemMeta.bytes = Buffer.from(G.fiiSemMeta.pdf.split(',').pop(), 'base64');
+  if (process.env.PDF_SAIDA) fs.writeFileSync(path.join(process.env.PDF_SAIDA, 'fiiSemMeta.pdf'), G.fiiSemMeta.bytes);
+} catch (e) { G.fiiSemMeta = { erro: e.message }; }
 function g(k) { assert.ok(!G[k].erro, 'geração falhou em ' + k + ': ' + G[k].erro); return G[k]; }
 function itens(m) { return [].concat.apply([], m.premissas.map(function (gr) { return gr.itens; })); }
 
@@ -162,6 +169,30 @@ t('visao_fii — nome, indicadores, premissas da visão e blocos da tela', funct
   assert.deepStrictEqual(m.blocos.map(function (b) { return b.titulo; }), ['Ano estabilizado — fundo (FII)',
     'Yield líquido meta — qual cap bruto o fundo precisa', 'Abertura do capital integralizado'], 'a matriz sai do fluxo e vai para a página de sensibilidades');
   assert.strictEqual(centro(m.sensibilidades[0]), o.base, 'centro da matriz de yield igual ao da tela');
+});
+
+t('sem_meta — anexo de proposta: sem indicador, premissa, bloco nem cor de meta; o resto igual ao FII', function () {
+  var o = g('fiiSemMeta'), m = o.modelo, f = g('fii').modelo, META = /\bmeta\b/i;
+  assert.deepStrictEqual(m.kpis.map(function (k) { return k.rotulo; }),
+    ['Yield líquido on cost — fundo', 'Cap rate bruto', 'Capital integralizado', 'Custo do veículo ÷ receita']);
+  assert.strictEqual(m.kpis[0].valor, f.kpis[0].valor, 'mesmo yield');
+  assert.strictEqual(m.kpis[0].detalhe, 'resultado do investidor ÷ capital');
+  assert.ok(!itens(m).some(function (i) { return META.test(i.rotulo); }), 'premissa da meta saiu');
+  assert.strictEqual(itens(m).length, itens(f).length - 1, 'só a premissa da meta saiu');
+  assert.deepStrictEqual(m.blocos.map(function (b) { return b.titulo; }),
+    ['Ano estabilizado — fundo (FII)', 'Abertura do capital integralizado']);
+  m.sensibilidades.forEach(function (s) {
+    assert.ok(!s.cor, s.estudo + ': sem cor de meta');
+    s.tabela.linhas.forEach(function (l) { l.marcas.forEach(function (mc) { assert.ok(!/\b(ok|mid)\b/.test(mc), s.estudo + ': ' + mc); }); });
+  });
+  assert.deepStrictEqual(m.sensibilidades.map(centro), f.sensibilidades.map(centro), 'mesmos centros');
+  var tudo = JSON.stringify([m.kpis, m.premissas, m.blocos, m.sensibilidades.map(function (s) { return [s.titulo, s.eixos, s.venda]; }), m.notaMetodo]);
+  assert.ok(!META.test(tudo), 'sobrou "meta" no modelo: ' + (tudo.match(/.{40}\bmeta\b.{40}/i) || [''])[0]);
+  // sem o bloco da meta, a abertura do capital fica só na p. 2 e as sensibilidades sobem para ela
+  var L = sens(o);
+  assert.strictEqual(o.paginas, 2, 'duas páginas: ' + o.paginas);
+  assert.ok(L && L.pagIni === 2 && L.pagFim === 2, 'sensibilidades inteiras na p. 2: ' + JSON.stringify(L));
+  assert.strictEqual(g('fii').paginas, 3, 'com a meta, seguem em página própria (3 páginas)');
 });
 
 // a célula do cenário atual (marca "base") de um estudo

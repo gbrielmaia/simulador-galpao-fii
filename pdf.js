@@ -86,6 +86,29 @@
     };
   }
 
+  // { semMeta: true }: o PDF sai sem a meta de yield do investidor — sem o indicador e a premissa da meta, sem o bloco
+  // "Yield líquido meta" e sem a cor de meta nas matrizes. É o PDF que vai de anexo em proposta; a tela e o botão
+  // "Baixar PDF" seguem com a meta. ("metade" do terreno não casa: \bmeta\b.)
+  var META = /\bmeta\b/i;
+  function semMeta(m) {
+    m.kpis = m.kpis.filter(function (k) { return !META.test(k.rotulo); }).map(function (k) {
+      if (!META.test(k.detalhe)) return k;
+      var carga = (k.detalhe.match(/\(carga \d{4}\)/) || [''])[0];
+      return { rotulo: k.rotulo, valor: k.valor, detalhe: 'resultado do investidor ÷ capital' + (carga ? ' ' + carga : '') };
+    });
+    m.premissas = m.premissas.map(function (g) {
+      return { grupo: g.grupo, itens: g.itens.filter(function (i) { return !META.test(i.rotulo); }) };
+    }).filter(function (g) { return g.itens.length; });
+    m.blocos = m.blocos.filter(function (b) { return !META.test(b.titulo); });
+    m.sensibilidades.forEach(function (s) {
+      s.cor = false;
+      if (s.tabela) s.tabela.linhas.forEach(function (l) {
+        l.marcas = l.marcas.map(function (mc) { return mc.replace(/\b(ok|mid)\b/g, '').trim(); });
+      });
+    });
+    return m;
+  }
+
   // ---------- carga da biblioteca, das fontes e do logo (uma vez; se falhar, tenta de novo no próximo clique)
   var carga = null;
   function script(src) {
@@ -134,11 +157,12 @@
     fonte('Hanken', 'normal', 9, COR.soft); doc.text('Visão: ' + m.visaoRotulo + ' · cenário de ' + m.data, M, y);
     y += 4; linha(M, y, PW - M, y, 0.4, COR.ink); y += 6;
 
-    // indicadores: até 3 por linha, com filetes; a linha incompleta divide a largura entre as suas células (3 + 2)
-    var ch = 18, nK = m.kpis.length, linhasK = Math.ceil(nK / 3);
+    // indicadores: até 3 por linha, com filetes; a linha incompleta divide a largura entre as suas células (3 + 2).
+    // Quatro saem 2 + 2 (sem a meta), para não sobrar um indicador sozinho na largura toda.
+    var ch = 18, nK = m.kpis.length, pl = nK === 4 ? 2 : 3, linhasK = Math.ceil(nK / pl);
     doc.setLineWidth(0.2); doc.setDrawColor.apply(doc, COR.filete);
     m.kpis.forEach(function (k, i) {
-      var lin = Math.floor(i / 3), cw = W / Math.min(3, nK - lin * 3), x = M + (i % 3) * cw, yy = y + lin * ch;
+      var lin = Math.floor(i / pl), cw = W / Math.min(pl, nK - lin * pl), x = M + (i % pl) * cw, yy = y + lin * ch;
       doc.rect(x, yy, cw, ch);
       fonte('HankenSemi', 'normal', 6.3, COR.mute);
       doc.splitTextToSize(k.rotulo.toUpperCase(), cw - 6).slice(0, 2).forEach(function (l, j) { doc.text(l, x + 3, yy + 4.3 + j * 2.5); });
@@ -196,7 +220,18 @@
       layout.push({ titulo: b.titulo, pagIni: pagIni, pagFim: doc.getCurrentPageInfo().pageNumber });
       y += 7;
     });
-    if (m.sensibilidades.length) y = sensibilidades(m, layout);
+    // as sensibilidades abrem página própria; se cabem (com a nota de método) no que sobra da página corrente, sobem
+    // para ela — desenha na página nova, mede, apaga e redesenha embaixo (o desenho é determinístico).
+    if (m.sensibilidades.length) {
+      var pagAntes = doc.getNumberOfPages(), yAntes = y;
+      y = sensibilidades(m, layout, null);
+      fonte('Hanken', 'normal', 6.8, COR.mute);
+      var altNota = doc.splitTextToSize(m.notaMetodo, W).length * 6.8 * 0.3528 * 1.35;
+      if (doc.getNumberOfPages() === pagAntes + 1 && yAntes + (y - TOPO2) + altNota <= LIMITE) {
+        doc.deletePage(pagAntes + 1); layout.pop(); doc.setPage(pagAntes);
+        y = sensibilidades(m, layout, yAntes);
+      }
+    }
     y = paragrafo(m.notaMetodo, y, 6.8, COR.mute);
 
     // rodapé de toda página
@@ -254,11 +289,11 @@
         } });
       return doc.lastAutoTable.finalY;
     }
-    // página de sensibilidades: os estudos da visão em quadrantes, duas colunas, numa página só. O quadrante que sobra
+    // página de sensibilidades: os estudos da visão em quadrantes, duas colunas, numa página só (com y0, embaixo do que já está na página). O quadrante que sobra
     // leva a venda do caso-base (FII) ou o aviso de TIR e MOIC (SPE e comparativo). Fecha com a nota de método.
-    function sensibilidades(m, layout) {
-      doc.addPage();
-      var y = TOPO2, pag = doc.getCurrentPageInfo().pageNumber;
+    function sensibilidades(m, layout, y0) {
+      if (y0 == null) doc.addPage();
+      var y = y0 == null ? TOPO2 : y0, pag = doc.getCurrentPageInfo().pageNumber;
       var ativos = m.sensibilidades.filter(function (s) { return !s.pendente; }), pend = m.sensibilidades.filter(function (s) { return s.pendente; });
       fonte('Syne', 'bold', 10.5, COR.ink); doc.text('Sensibilidades', M, y + 3.5); y += 5.5;
       y = paragrafo('Cada matriz varia duas premissas (linhas × colunas); as demais são as do cenário.'
@@ -304,6 +339,7 @@
   function gerar(ctx, opts) {
     // o modelo sai da tela no instante do clique: trocar de visão ou digitar durante a carga não mistura o PDF
     var m = modelo(ctx);
+    if (opts && opts.semMeta) m = semMeta(m);
     return carregar().then(function () {
       var d = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
       if (opts && opts.salvar === true) d.doc.save(nome);
