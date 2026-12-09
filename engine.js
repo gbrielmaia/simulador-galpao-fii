@@ -239,7 +239,8 @@
       var Kmeta = p.meta > 0 ? liquido / p.meta : 0;
       // capital próprio da SPE (fluxo sem taxas de fundo); o mesmo nas duas cargas de IBS/CBS
       return { ano: yearIbs, ibs: ibs, irCsll: irCsll, custos: custos, distribuivel: distribuivel, dev: dev, irDiv: irDiv,
-        liquido: liquido, capital: KS, capBruto: KS > 0 ? R / KS : 0, custoM2: m2Inv > 0 ? KS / m2Inv : 0,
+        liquido: liquido, capital: KS, capBruto: KS > 0 ? R / KS : 0, capBrutoInv: KS > 0 ? R * part / KS : 0,
+        custoM2: m2Inv > 0 ? KS / m2Inv : 0,
         yield: KS > 0 ? liquido / KS : 0, custoVeiculo: R > 0 ? -(ibs + irCsll + custos + irDiv) / R : 0,
         capitalMeta: Kmeta, capMeta: Kmeta > 0 ? R / Kmeta : 0, espaco: Kmeta - KS };
     }
@@ -266,6 +267,9 @@
       invFII: invFII,
       feeTotal: p.feeDev * custoObraTotal,
       capBruto: K > 0 ? R / K : 0,
+      // cap bruto do investidor: a parte dele no aluguel ÷ capital — a mesma regra do custo/m² (ele integraliza o
+      // capital todo e fica com a participação). O capBruto (aluguel inteiro ÷ capital) segue para a paridade.
+      capBrutoInv: K > 0 ? R * part / K : 0,
       yieldFII: K > 0 ? invFII / K : 0,
       custoVeiculoFII: R > 0 ? -taxasFundo / R : 0,
       marginal: marginal,

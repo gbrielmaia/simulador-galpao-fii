@@ -49,6 +49,12 @@ t('caso_base_do_site — premissas de 09/12: obra de R$ 2.300/m² com contingên
   perto(r.custoM2, 3348.5, 0.5, 'custo por m²');
   perto(r.custoM2, r.capital / (r.p.abl * r.p.participacao), 1e-9, 'custo por m² = capital ÷ (ABL × participação)');
   perto(r.spe.custoM2, r.capitalSPE / (r.p.abl * r.p.participacao), 1e-9, 'idem na SPE');
+  // cap bruto do investidor: a mesma regra — a parte dele no aluguel ÷ capital (Gabriel, 09/12)
+  perto(r.capBrutoInv, 0.10751137793434816, 1e-12, 'cap bruto do investidor');
+  perto(r.capBrutoInv, r.receita * r.p.participacao / r.capital, 1e-15, 'cap do investidor = aluguel × participação ÷ capital');
+  perto(r.capBrutoInv, 12 * r.p.aluguel / r.custoM2, 1e-12, 'e = aluguel por m² no ano ÷ custo por m² do investidor');
+  perto(r.spe.capBrutoInv, r.receita * r.p.participacao / r.capitalSPE, 1e-15, 'idem na SPE');
+  perto(r.capBruto, r.receita / r.capital, 1e-15, 'o cap do fundo (aluguel inteiro) segue — avalia o galpão no PDF da SPE');
 });
 
 t('paridade_fii — capital, yield e espaço da planilha (B6, B18, B30)', function () {

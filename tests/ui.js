@@ -103,9 +103,38 @@ t('visão FII — destaque, cartões e premissas', function () {
   assert.ok(!/SPE/.test(tag(h, 't-res') + h.match(/<table[^>]*id="t-res"[^>]*>[\s\S]*?<\/table>/)[0]), 'resultado sem SPE');
 });
 
+// a meta de yield do investidor saiu do site (Gabriel, 09/12): nem premissa, nem indicador, nem cartão, nem cor
+function textoVisivel(html) { return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<head>[\s\S]*?<\/head>/g, '').replace(/<[^>]+>/g, ' '); }
+function kpisDe(html) {
+  html = html.slice(html.indexOf('id="kpis"')).split('<script')[0];   // só a faixa da tela (o <script> tem o molde)
+  var re = /<div class="kpi[^"]*"><div class="l">([^<]*)<\/div><div class="v">([^<]*)<\/div><div class="d">([^<]*)</g, m, o = [];
+  while ((m = re.exec(html))) o.push({ l: m[1], v: m[2], d: m[3] });
+  return o;
+}
+t('sem meta — nenhuma visão fala em meta; quatro indicadores; nenhuma célula pintada pela meta', function () {
+  ['fii', 'spe', 'comp'].forEach(function (v) {
+    var h = H[v], txt = textoVisivel(h);
+    assert.ok(!/\bmeta\b/i.test(txt), v + ': sobrou "meta": ' + (txt.match(/.{30}\bmeta\b.{30}/i) || [''])[0]);
+    assert.ok(!/Espaço para fee/i.test(txt), v + ': sobrou espaço para fee');
+    assert.ok(!/id="card-meta"/.test(h), v + ': cartão da meta');
+    assert.strictEqual(kpisDe(h).length, 4, v + ': quatro indicadores');
+    assert.ok(/class="kpis k4"/.test(h), v + ': uma linha de quatro');
+    assert.ok(!/<td class="(ok|mid)/.test(h), v + ': célula pintada pela meta');
+  });
+});
+
+t('cap bruto do investidor — a parte dele no aluguel ÷ capital, como o custo/m²', function () {
+  var k = kpisDe(H.fii)[1];
+  assert.strictEqual(k.l, 'Cap rate bruto do investidor');
+  assert.strictEqual(k.v, '10,75%', '11.270.880 × 90% ÷ 94.350.870');
+  assert.strictEqual(k.d, 'aluguel × 90% ÷ capital');
+  assert.strictEqual(kpisDe(H.spe)[1].v, '10,84%', 'SPE');
+  assert.ok(/Cap rate bruto do investidor \(aluguel × 90% ÷ capital\)<\/td><td>10,75%/.test(H.fii), 'linha da tabela do ano estabilizado');
+});
+
 t('visão SPE x FII — tabelas lado a lado, abertura em duas colunas, matriz da diferença', function () {
   var h = H.comp;
-  assert.ok(visivel(h, 'card-res') && visivel(h, 'card-meta') && visivel(h, 'card-ab'), 'cartões do comparativo');
+  assert.ok(visivel(h, 'card-res') && visivel(h, 'card-ab'), 'cartões do comparativo');
   assert.ok(visivel(h, 'card-mx'), 'matriz no comparativo');
   assert.ok(/SPE − FII/.test(tag(h, 'h-mx') + h.match(/id="h-mx"[^>]*>([^<]*)</)[1]), 'título da diferença');
   assert.strictEqual(base(h), '−0,68', 'diferença de yield no caso-base (p.p.)');

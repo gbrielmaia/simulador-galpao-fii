@@ -7,7 +7,7 @@
   var D = root.document;
   var ROTULO = { spe: 'SPE', fii: 'FII', comp: 'SPE x FII' };
   var ARQ = { spe: 'spe', fii: 'fii', comp: 'spe-x-fii' };
-  var CARTOES = ['card-res', 'card-meta', 'card-ab'];   // a matriz da tela (card-mx) vira a página de sensibilidades
+  var CARTOES = ['card-res', 'card-ab'];   // a matriz da tela (card-mx) vira a página de sensibilidades
   var CURTO = { yield: 'Yield', m2: 'Custo/m²', cap: 'Cap bruto', tir: 'TIR', moic: 'MOIC' };
   var COR = { ink: [20, 19, 16], corpo: [69, 66, 61], soft: [107, 104, 98], mute: [154, 149, 141], filete: [203, 198, 189],
     paper2: [228, 224, 217], destaque: [244, 243, 241], branco: [255, 255, 255] };
@@ -49,7 +49,7 @@
   // um estudo de sensibilidade (montarSens do index.html) em texto, para um quadrante
   function estudo(s) {
     return { estudo: s.estudo, titulo: s.nome.charAt(0).toUpperCase() + s.nome.slice(1), eixos: s.eixos, venda: s.venda || '',
-      pendente: s.pendente, cor: s.cor, dif: s.dif,
+      pendente: s.pendente, dif: s.dif,
       tabela: s.pendente ? null : { cabecalho: [canto(s.cabecalho[0])].concat(s.cabecalho.slice(1)),
         linhas: s.linhas.map(function (l) { return { celulas: l.celulas.slice(), classe: '', marcas: l.marcas.slice(), recuo: false }; }) } };
   }
@@ -72,10 +72,7 @@
       data: dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear(),
       eyebrow: txt(D.querySelector('header .eyebrow')),
       titulo: txt(D.querySelector('header h1')),
-      // o indicador de espaço para fee até a meta fica só na tela (o valor segue na tabela da meta)
-      kpis: [].filter.call(D.querySelectorAll('#kpis .kpi'), function (k) {
-        return !/^Espaço para fee/i.test(txt(k.querySelector('.l')));
-      }).map(function (k) {
+      kpis: [].map.call(D.querySelectorAll('#kpis .kpi'), function (k) {
         return { rotulo: txt(k.querySelector('.l')), valor: txt(k.querySelector('.v')), detalhe: txt(k.querySelector('.d')) };
       }),
       premissas: ctx.premissas,
@@ -84,29 +81,6 @@
       avisoSens: txt(D.getElementById('mx-aviso')),
       notaMetodo: txt(D.querySelector('footer'))
     };
-  }
-
-  // { semMeta: true }: o PDF sai sem a meta de yield do investidor — sem o indicador e a premissa da meta, sem o bloco
-  // "Yield líquido meta" e sem a cor de meta nas matrizes. É o PDF que vai de anexo em proposta; a tela e o botão
-  // "Baixar PDF" seguem com a meta. ("metade" do terreno não casa: \bmeta\b.)
-  var META = /\bmeta\b/i;
-  function semMeta(m) {
-    m.kpis = m.kpis.filter(function (k) { return !META.test(k.rotulo); }).map(function (k) {
-      if (!META.test(k.detalhe)) return k;
-      var carga = (k.detalhe.match(/\(carga \d{4}\)/) || [''])[0];
-      return { rotulo: k.rotulo, valor: k.valor, detalhe: 'resultado do investidor ÷ capital' + (carga ? ' ' + carga : '') };
-    });
-    m.premissas = m.premissas.map(function (g) {
-      return { grupo: g.grupo, itens: g.itens.filter(function (i) { return !META.test(i.rotulo); }) };
-    }).filter(function (g) { return g.itens.length; });
-    m.blocos = m.blocos.filter(function (b) { return !META.test(b.titulo); });
-    m.sensibilidades.forEach(function (s) {
-      s.cor = false;
-      if (s.tabela) s.tabela.linhas.forEach(function (l) {
-        l.marcas = l.marcas.map(function (mc) { return mc.replace(/\b(ok|mid)\b/g, '').trim(); });
-      });
-    });
-    return m;
   }
 
   // ---------- carga da biblioteca, das fontes e do logo (uma vez; se falhar, tenta de novo no próximo clique)
@@ -158,7 +132,7 @@
     y += 4; linha(M, y, PW - M, y, 0.4, COR.ink); y += 6;
 
     // indicadores: até 3 por linha, com filetes; a linha incompleta divide a largura entre as suas células (3 + 2).
-    // Quatro saem 2 + 2 (sem a meta), para não sobrar um indicador sozinho na largura toda.
+    // Quatro saem 2 + 2, para não sobrar um indicador sozinho na largura toda.
     var ch = 18, nK = m.kpis.length, pl = nK === 4 ? 2 : 3, linhasK = Math.ceil(nK / pl);
     doc.setLineWidth(0.2); doc.setDrawColor.apply(doc, COR.filete);
     m.kpis.forEach(function (k, i) {
@@ -298,7 +272,7 @@
       fonte('Syne', 'bold', 10.5, COR.ink); doc.text('Sensibilidades', M, y + 3.5); y += 5.5;
       y = paragrafo('Cada matriz varia duas premissas (linhas × colunas); as demais são as do cenário.'
         + (ativos.some(function (s) { return s.dif; }) ? ' Cada célula é a SPE menos o FII.' : ''), y, 7.5, COR.soft) + 1.5;
-      y = legenda((ativos.some(function (s) { return s.cor; }) ? ['atinge a meta', 'a menos de 0,5 p.p. da meta'] : []).concat(['premissas atuais']), y) + 1;
+      y = legenda(['premissas atuais'], y) + 1;
       var quads = ativos.map(function (s) { return { titulo: s.titulo, sub: s.eixos, tabela: s.tabela }; });
       var venda = ativos.filter(function (s) { return s.venda; })[0];
       if (pend.length) quads.push({ titulo: pend.map(function (s) { return CURTO[s.estudo]; }).join(' e '), texto: m.avisoSens });
@@ -339,7 +313,6 @@
   function gerar(ctx, opts) {
     // o modelo sai da tela no instante do clique: trocar de visão ou digitar durante a carga não mistura o PDF
     var m = modelo(ctx);
-    if (opts && opts.semMeta) m = semMeta(m);
     return carregar().then(function () {
       var d = desenhar(m), nome = nomeArquivo(ctx.visao, ctx.data);
       if (opts && opts.salvar === true) d.doc.save(nome);

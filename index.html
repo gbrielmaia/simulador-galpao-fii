@@ -65,7 +65,8 @@ section.card{background:var(--white);border:1px solid var(--rule);border-radius:
 section.card h2{font-family:var(--display);font-weight:700;font-size:17px;color:var(--ink);margin:0 0 4px}
 section.card p.sub{margin:0 0 14px;color:var(--ink-soft);font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-bottom:16px}
-@media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpis.k4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:640px){.kpis,.kpis.k4{grid-template-columns:repeat(2,1fr)}}
 .kpi{background:var(--white);padding:14px 14px 12px}
 .kpi .l{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-mute);line-height:1.3;min-height:2.6em}
 .kpi .v{font-family:var(--display);font-weight:700;font-size:clamp(20px,3vw,28px);color:var(--ink);margin-top:4px;white-space:nowrap}
@@ -150,13 +151,6 @@ nav.visoes button:active{transform:none}
       <div class="tbl-wrap"><table id="t-res"></table></div>
     </section>
 
-    <section class="card" id="card-meta" data-visoes="spe fii comp">
-      <h2 id="h-meta"></h2>
-      <p class="sub">Mesmo aluguel; o capital (o preço do imóvel pronto) é o que se ajusta para entregar a meta ao investidor.</p>
-      <div class="tbl-wrap"><table id="t-meta"></table></div>
-      <p class="note" id="note-meta"></p>
-    </section>
-
     <section class="card" id="card-mx" data-visoes="spe fii comp">
       <div class="sens" role="group" aria-label="Estudo de sensibilidade">
         <button type="button" data-sens="yield" aria-pressed="true">Yield</button>
@@ -227,7 +221,6 @@ var GROUPS = [
   ], 'taxas', 'fii comp'],
   ['Investidor', false, [
     ['participacao','Participação do investidor','%','pct',5,'no resultado; o desenvolvedor fica com o resto sem aportar'],
-    ['meta','Yield líquido meta do investidor','% a.a.','pct',0.25],
     ['caixaMin','Caixa mínimo','R$','num',50000,'formado na chamada de capital; o mesmo no fundo e na SPE']
   ], 'investidor', 'spe fii comp'],
   ['Venda — TIR e MOIC', false, [
@@ -342,7 +335,6 @@ function head(cols){ return '<thead><tr><th></th>' + cols.map(function(c){ retur
 function kpis(list){
   return list.map(function(k){ return '<div class="kpi ' + k[0] + '"><div class="l">' + k[1] + '</div><div class="v">' + k[2] + '</div><div class="d">' + k[3] + '</div></div>'; }).join('');
 }
-function vsMeta(y, meta){ var g = y - meta; return (g>=0?'acima':'abaixo') + ' da meta em ' + nf2.format(Math.abs(g)*100) + ' p.p.'; }
 
 // ---------- sensibilidade: estudo escolhido nos botões × visão
 var nf1 = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -362,14 +354,14 @@ var EIXOS = {
   cap:     { k:'capSaida', rot:'cap de saída', vals:function(p){ return SEQ.map(function(d){ return +(p.capSaida + 0.005*d).toFixed(6); }); }, fmt:function(v){ return nf12.format(v*100) + '%'; } },
   ano:     { k:'anoVenda', rot:'ano da venda', vals:function(p){ return SEQ.map(function(d){ return Math.round(p.anoVenda) + d; }); }, fmt:function(v){ return 'ano ' + v; } }
 };
-// v(x, veículo) → número do cenário; null = sem valor ("—"). cor: pinta pelo yield do cenário contra a meta.
+// v(x, veículo) → número do cenário; null = sem valor ("—").
 var SENS = {
-  yield:  { nome:'yield líquido on cost', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
+  yield:  { nome:'yield líquido on cost', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp',
             v:function(x, k){ return k === 'spe' ? x.spe.yield : x.yieldFII; } },
   m2:     { nome:'custo por m² do investidor', un:'R$/m²', eixos:['terreno','obra'], fmt:'n0', dfmt:'n0',
             v:function(x, k){ return k === 'spe' ? x.spe.custoM2 : x.custoM2; } },
-  cap:    { nome:'cap rate bruto', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp', cor:true,
-            v:function(x, k){ return k === 'spe' ? x.spe.capBruto : x.capBruto; } },
+  cap:    { nome:'cap rate bruto do investidor', un:'p.p.', eixos:['aluguel','obra'], fmt:'pct', dfmt:'pp',
+            v:function(x, k){ return k === 'spe' ? x.spe.capBrutoInv : x.capBrutoInv; } },
   tir:    { nome:'TIR real do investidor', un:'% a.a.', eixos:['cap','ano'], fmt:'pct', soFII:true,
             v:function(x){ return x.venda ? x.venda.tir : null; } },
   moic:   { nome:'MOIC do investidor', un:'x', eixos:['cap','ano'], fmt:'x', soFII:true,
@@ -385,7 +377,6 @@ function montarSens(r, s, est, vis){
   var quem = { fii: E.soFII ? ' no fundo' : ' do fundo', spe:' da SPE' + (est === 'yield' ? ' (carga ' + s.ano + ')' : ''), comp:'' }[vis];
   var un = est === 'm2' ? ' (' + E.un + ')' : '';
   var nome = E.nome + quem + (dif && !pendente ? ', SPE − FII (' + E.un + ')' : un);
-  var cor = E.cor && !dif && !pendente;
   var semUn = function(t){ return t.replace(/ \(.*\)$/, ''); };
   var eixos = pendente ? '' : semUn(L.rot).charAt(0).toUpperCase() + semUn(L.rot).slice(1) + ' (linhas) × ' + semUn(C.rot) + ' (colunas)';
   var sub = pendente ? '' : eixos + ', com as demais premissas da esquerda.';
@@ -398,7 +389,7 @@ function montarSens(r, s, est, vis){
     : 'No caso-base, a venda não cai depois do ano estabilizado (que termina em ' + ym(r.periodo.fim) + '): ajuste o ano da venda.';
   if (venda) sub += ' ' + venda;
   var M = { estudo: est, nome: nome, titulo: 'Sensibilidade — ' + nome, sub: sub, eixos: eixos, venda: venda,
-    pendente: pendente, cor: cor, dif: dif, cabecalho: null, linhas: [] };
+    pendente: pendente, dif: dif, cabecalho: null, linhas: [] };
   if (pendente) return M;
 
   var lin = L.vals(p), col = C.vals(p);
@@ -415,7 +406,6 @@ function montarSens(r, s, est, vis){
         else v = E.v(x, veic);
         if (v !== null && isFinite(v)) {
           txt = FMT[dif ? E.dfmt : E.fmt](v);
-          if (cor) { var y = veic === 'spe' ? x.spe.yield : x.yieldFII; cls = (y >= p.meta - 1e-12 ? 'ok' : (y >= p.meta - 0.005 ? 'mid' : '')) + cls; }
         } else if (E.soFII && x.venda) txt = 's/ TIR';  // a venda existe, mas o fluxo do investidor não muda de sinal
       }
       celulas.push(txt); marcas.push(cls);
@@ -434,8 +424,7 @@ function renderSens(r, s){
   document.getElementById('mx-aviso').hidden = !M.pendente;
   document.getElementById('mx-wrap').hidden = M.pendente;
   document.getElementById('mx-legenda').hidden = M.pendente;
-  document.getElementById('mx-legenda').innerHTML = (M.cor ? '<span><i style="background:var(--ink)"></i>atinge a meta</span><span><i style="background:var(--paper-2)"></i>a menos de 0,5 p.p. da meta</span>' : '')
-    + '<span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span>';
+  document.getElementById('mx-legenda').innerHTML = '<span><i style="outline:2px solid var(--ink);outline-offset:-2px;background:var(--white)"></i>premissas atuais</span>';
   document.getElementById('sub-mx').textContent = M.sub;
   if (M.pendente) { document.getElementById('t-mx').innerHTML = ''; return; }
   var X = '<thead><tr><th>' + M.cabecalho[0] + '</th>' + M.cabecalho.slice(1).map(function(c){ return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -466,8 +455,8 @@ function render(){
 
   // veículos: colunas das tabelas
   function V(k){
-    if (k === 'fii') return { k:k, h:'Fundo (FII)', capital:r.capital, capBruto:r.capBruto, dev:r.devFII, liquido:r.invFII,
-      yield:r.yieldFII, custoVeiculo:r.custoVeiculoFII, capitalMeta:r.capitalMetaFII, capMeta:r.capMetaFII, espaco:r.espaco };
+    if (k === 'fii') return { k:k, h:'Fundo (FII)', capital:r.capital, capBrutoInv:r.capBrutoInv, dev:r.devFII, liquido:r.invFII,
+      yield:r.yieldFII, custoVeiculo:r.custoVeiculoFII };
     var o = k === 'spe' ? s : s3, c = {}; for (var x in o) c[x] = o[x];
     c.k = k; c.h = 'SPE — carga ' + o.ano; return c;
   }
@@ -478,32 +467,29 @@ function render(){
   function dif(f){ return cols.map(function(c, i){ return i === 0 ? '' : pp(f(c) - f(cols[0])); }); }
 
   // indicadores
+  // o cap bruto é o do investidor: a parte dele no aluguel ÷ capital, a mesma regra do custo/m²
+  var parteAlug = 'aluguel × ' + nf0.format(p.participacao*100) + '% ÷ capital';
   var K;
   if (visao === 'fii') K = [
-    ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), vsMeta(r.yieldFII, p.meta)],
-    ['','Cap rate bruto', pct(r.capBruto), 'aluguel ÷ capital'],
-    ['','Espaço para fee até a meta', mi2(r.espaco), r.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
+    ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), 'resultado do investidor ÷ capital'],
+    ['','Cap rate bruto do investidor', pct(r.capBrutoInv), parteAlug],
     ['','Capital integralizado', mi2(r.capital), 'R$ ' + nf0.format(r.custoM2) + '/m² (' + nf0.format(p.participacao*100) + '% da ABL)'],
-    ['','Cap bruto p/ a meta', pct(r.capMetaFII), 'aluguel ÷ capital da meta'],
     ['','Custo do veículo ÷ receita', pct(r.custoVeiculoFII), 'taxas do fundo no ano estabilizado']
   ];
   else if (visao === 'spe') K = [
-    ['hero','Yield líquido on cost — SPE', pct(s.yield), vsMeta(s.yield, p.meta) + ' (carga ' + s.ano + ')'],
-    ['','Cap rate bruto', pct(s.capBruto), 'aluguel ÷ capital da SPE'],
-    ['','Espaço para fee até a meta', mi2(s.espaco), s.espaco>=0 ? 'aporte a mais que ainda entrega a meta' : 'falta para a meta'],
+    ['hero','Yield líquido on cost — SPE', pct(s.yield), 'resultado do investidor ÷ capital (carga ' + s.ano + ')'],
+    ['','Cap rate bruto do investidor', pct(s.capBrutoInv), parteAlug + ' da SPE'],
     ['','Capital integralizado', mi2(s.capital), 'R$ ' + nf0.format(s.custoM2) + '/m² (' + nf0.format(p.participacao*100) + '% da ABL)'],
-    ['','Cap bruto p/ a meta', pct(s.capMeta), 'aluguel ÷ capital da meta (carga ' + s.ano + ')'],
     ['','Yield com a carga cheia de 2033', pct(s3.yield), pp(s3.yield - s.yield) + ' vs. carga ' + s.ano]
   ];
   else K = [
-    ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), vsMeta(r.yieldFII, p.meta)],
+    ['hero','Yield líquido on cost — fundo', pct(r.yieldFII), 'resultado do investidor ÷ capital'],
     ['','Yield líquido on cost — SPE', pct(s.yield), pp(s.yield - r.yieldFII) + ' vs. fundo (carga ' + s.ano + ')'],
-    ['','Espaço para fee até a meta — fundo', mi2(r.espaco), 'SPE: ' + mi2(s.espaco)],
-    ['','Capital integralizado — fundo', mi2(r.capital), 'SPE: ' + mi2(s.capital)],
-    ['','Cap bruto p/ a meta — fundo', pct(r.capMetaFII), 'aluguel ÷ capital da meta'],
-    ['','Cap bruto p/ a meta — SPE', pct(s.capMeta), pp(s.capMeta - r.capMetaFII) + ' vs. fundo (carga ' + s.ano + ')']
+    ['','Cap rate bruto do investidor — fundo', pct(r.capBrutoInv), 'SPE: ' + pct(s.capBrutoInv)],
+    ['','Capital integralizado — fundo', mi2(r.capital), 'SPE: ' + mi2(s.capital)]
   ];
   document.getElementById('kpis').innerHTML = kpis(K);
+  document.getElementById('kpis').classList.toggle('k4', K.length === 4);
 
   // ano estabilizado
   var periodo = 'De ' + ym(r.periodo.inicio) + ' a ' + ym(r.periodo.fim) + ' (entrega em ' + ym(r.periodo.entrega) + ').';
@@ -514,7 +500,7 @@ function render(){
   var H = head(cel(function(c){ return c.h; }));
   H += row(['Capital integralizado (R$)'].concat(cel(function(c){ return brl(c.capital); })), 'tot');
   H += row(['Receita de locação (R$)'].concat(cel(function(){ return brl(r.receita); })));
-  H += row(['Cap rate bruto'].concat(cel(function(c){ return pct(c.capBruto); })), 'tot');
+  H += row(['Cap rate bruto do investidor (' + parteAlug + ')'].concat(cel(function(c){ return pct(c.capBrutoInv); })), 'tot');
   if (Math.abs(r.iptu) > 0.5) H += row(['(−) IPTU do terreno (R$)'].concat(cel(function(){ return brl(r.iptu); })));
   if (temF) {
     H += row(['(−) Taxas do fundo (R$)'].concat(cel(function(c){ return c.k === 'fii' ? brl(r.taxas.total) : '–'; })));
@@ -536,20 +522,6 @@ function render(){
   H += row(['Custo do veículo ÷ receita'].concat(cel(function(c){ return pct(c.custoVeiculo); })), 'sub');
   document.getElementById('t-res').innerHTML = H + '</tbody>';
 
-  // meta
-  document.getElementById('h-meta').textContent = 'Yield líquido meta — qual cap bruto ' + { fii:'o fundo precisa', spe:'a SPE precisa', comp:'cada veículo precisa' }[visao];
-  var notaF = 'No fundo, as taxas crescem com o PL, então o capital da meta sai do espaço para fee, resolvido com a taxa marginal (gestão e administração acima do mínimo, mais a consultoria).';
-  var notaS = 'Na SPE, IBS/CBS e IRPJ/CSLL do presumido dependem só da receita: o capital da meta é o resultado líquido ÷ a meta.';
-  document.getElementById('note-meta').textContent = (temF ? notaF : '') + (temF && temS ? ' ' : '') + (temS ? notaS : '');
-  var M = head(cel(function(c){ return c.h; }));
-  M += row(['Yield líquido meta do investidor'].concat(cel(function(){ return pct(p.meta); })));
-  M += row(['Receita de locação (R$)'].concat(cel(function(){ return brl(r.receita); })));
-  M += row(['Capital que entrega a meta (R$)'].concat(cel(function(c){ return brl(c.capitalMeta); })), 'tot');
-  M += row(['Cap rate bruto necessário'].concat(cel(function(c){ return pct(c.capMeta); })), 'hl');
-  if (cols.length > 1) M += row([difLabel].concat(dif(function(c){ return c.capMeta; })), 'sub');
-  M += row(['Espaço para fee — capital da meta − capital atual (R$)'].concat(cel(function(c){ return brl(c.espaco); })));
-  M += row(['Cap rate bruto atual'].concat(cel(function(c){ return pct(c.capBruto); })), 'sub');
-  document.getElementById('t-meta').innerHTML = M + '</tbody>';
 
   renderSens(r, s);
 

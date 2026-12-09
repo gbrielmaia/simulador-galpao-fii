@@ -146,13 +146,6 @@ Object.keys(HASHES).forEach(function (k) {
     if (process.env.PDF_SAIDA) fs.writeFileSync(path.join(process.env.PDF_SAIDA, k + '.pdf'), o.bytes);
   } catch (e) { G[k] = { erro: e.message }; }
 });
-// o PDF de anexo de proposta: visão FII sem a meta de yield ({ semMeta: true })
-try {
-  DOM.fiiSemMeta = pagina('#visao=fii', GERA.replace('{ salvar: false }', '{ salvar: false, semMeta: true }'));
-  G.fiiSemMeta = JSON.parse(Buffer.from(saida(DOM.fiiSemMeta), 'base64').toString('utf8'));
-  G.fiiSemMeta.bytes = Buffer.from(G.fiiSemMeta.pdf.split(',').pop(), 'base64');
-  if (process.env.PDF_SAIDA) fs.writeFileSync(path.join(process.env.PDF_SAIDA, 'fiiSemMeta.pdf'), G.fiiSemMeta.bytes);
-} catch (e) { G.fiiSemMeta = { erro: e.message }; }
 function g(k) { assert.ok(!G[k].erro, 'geração falhou em ' + k + ': ' + G[k].erro); return G[k]; }
 function itens(m) { return [].concat.apply([], m.premissas.map(function (gr) { return gr.itens; })); }
 
@@ -160,39 +153,29 @@ t('visao_fii — nome, indicadores, premissas da visão e blocos da tela', funct
   var o = g('fii'), m = o.modelo;
   assert.ok(/^cenario-galpao-fii_fii_\d{4}-\d{2}-\d{2}\.pdf$/.test(o.nome), 'nome: ' + o.nome);
   assert.strictEqual(m.visaoRotulo, 'FII');
-  assert.strictEqual(m.kpis.length, 5, 'cinco indicadores: a tela tem seis, sai o espaço para fee');
-  assert.strictEqual(o.telaKpis, 6, 'a tela continua com seis');
+  assert.deepStrictEqual(m.kpis.map(function (k) { return k.rotulo; }),
+    ['Yield líquido on cost — fundo', 'Cap rate bruto do investidor', 'Capital integralizado', 'Custo do veículo ÷ receita']);
+  assert.strictEqual(o.telaKpis, 4, 'os mesmos quatro da tela');
+  assert.strictEqual(m.kpis[1].valor, '10,75%', 'cap bruto do investidor: aluguel × 90% ÷ capital');
   assert.strictEqual(m.kpis[0].valor, o.hero, 'yield do PDF igual ao destaque da tela');
   assert.deepStrictEqual(m.premissas.map(function (gr) { return gr.grupo; }),
     ['Imóvel e obra', 'Locação', 'Taxas do fundo', 'Investidor', 'Venda — TIR e MOIC']);
   assert.ok(!itens(m).some(function (i) { return i.alterada; }), 'nenhuma premissa alterada no caso-base');
   assert.deepStrictEqual(m.blocos.map(function (b) { return b.titulo; }), ['Ano estabilizado — fundo (FII)',
-    'Yield líquido meta — qual cap bruto o fundo precisa', 'Abertura do capital integralizado'], 'a matriz sai do fluxo e vai para a página de sensibilidades');
+    'Abertura do capital integralizado'], 'a matriz sai do fluxo e vai para a página de sensibilidades');
   assert.strictEqual(centro(m.sensibilidades[0]), o.base, 'centro da matriz de yield igual ao da tela');
 });
 
-t('sem_meta — anexo de proposta: sem indicador, premissa, bloco nem cor de meta; o resto igual ao FII', function () {
-  var o = g('fiiSemMeta'), m = o.modelo, f = g('fii').modelo, META = /\bmeta\b/i;
-  assert.deepStrictEqual(m.kpis.map(function (k) { return k.rotulo; }),
-    ['Yield líquido on cost — fundo', 'Cap rate bruto', 'Capital integralizado', 'Custo do veículo ÷ receita']);
-  assert.strictEqual(m.kpis[0].valor, f.kpis[0].valor, 'mesmo yield');
-  assert.strictEqual(m.kpis[0].detalhe, 'resultado do investidor ÷ capital');
-  assert.ok(!itens(m).some(function (i) { return META.test(i.rotulo); }), 'premissa da meta saiu');
-  assert.strictEqual(itens(m).length, itens(f).length - 1, 'só a premissa da meta saiu');
-  assert.deepStrictEqual(m.blocos.map(function (b) { return b.titulo; }),
-    ['Ano estabilizado — fundo (FII)', 'Abertura do capital integralizado']);
-  m.sensibilidades.forEach(function (s) {
-    assert.ok(!s.cor, s.estudo + ': sem cor de meta');
-    s.tabela.linhas.forEach(function (l) { l.marcas.forEach(function (mc) { assert.ok(!/\b(ok|mid)\b/.test(mc), s.estudo + ': ' + mc); }); });
+t('sem_meta — nenhum PDF fala em meta nem pinta célula pela meta (a meta saiu do site)', function () {
+  var META = /\bmeta\b/i;
+  Object.keys(HASHES).forEach(function (k) {
+    var m = g(k).modelo;
+    var tudo = JSON.stringify([m.kpis, m.premissas, m.blocos, m.sensibilidades.map(function (s) { return [s.titulo, s.eixos, s.venda]; }), m.avisoSens, m.notaMetodo]);
+    assert.ok(!META.test(tudo), k + ': sobrou "meta": ' + (tudo.match(/.{40}\bmeta\b.{40}/i) || [''])[0]);
+    m.sensibilidades.forEach(function (s) {
+      if (s.tabela) s.tabela.linhas.forEach(function (l) { l.marcas.forEach(function (mc) { assert.ok(!/\b(ok|mid)\b/.test(mc), k + ' ' + s.estudo + ': ' + mc); }); });
+    });
   });
-  assert.deepStrictEqual(m.sensibilidades.map(centro), f.sensibilidades.map(centro), 'mesmos centros');
-  var tudo = JSON.stringify([m.kpis, m.premissas, m.blocos, m.sensibilidades.map(function (s) { return [s.titulo, s.eixos, s.venda]; }), m.notaMetodo]);
-  assert.ok(!META.test(tudo), 'sobrou "meta" no modelo: ' + (tudo.match(/.{40}\bmeta\b.{40}/i) || [''])[0]);
-  // sem o bloco da meta, a abertura do capital fica só na p. 2 e as sensibilidades sobem para ela
-  var L = sens(o);
-  assert.strictEqual(o.paginas, 2, 'duas páginas: ' + o.paginas);
-  assert.ok(L && L.pagIni === 2 && L.pagFim === 2, 'sensibilidades inteiras na p. 2: ' + JSON.stringify(L));
-  assert.strictEqual(g('fii').paginas, 3, 'com a meta, seguem em página própria (3 páginas)');
 });
 
 // a célula do cenário atual (marca "base") de um estudo
@@ -208,14 +191,14 @@ t('sensibilidades_fii — os cinco estudos dos botões, todos com matriz, numa p
   assert.deepStrictEqual(ss.map(function (s) { return s.estudo; }), ['yield', 'm2', 'cap', 'tir', 'moic']);
   ss.forEach(function (s) { assert.ok(!s.pendente && s.tabela && s.tabela.linhas.length === 7 && s.tabela.cabecalho.length === 8, s.estudo + ': matriz 7 × 7'); });
   assert.deepStrictEqual(ss.map(function (s) { return s.titulo; }), ['Yield líquido on cost do fundo',
-    'Custo por m² do investidor do fundo (R$/m²)', 'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo']);
-  assert.deepStrictEqual(ss.map(centro), ['9,86%', '3.348', '11,95%', '10,98%', '1,64x'], 'centros = caso-base do motor');
+    'Custo por m² do investidor do fundo (R$/m²)', 'Cap rate bruto do investidor do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo']);
+  assert.deepStrictEqual(ss.map(centro), ['9,86%', '3.348', '10,75%', '10,98%', '1,64x'], 'centros = caso-base do motor');
   var L = sens(o);
   assert.ok(L, 'página de sensibilidades ausente');
   assert.strictEqual(L.pagIni, L.pagFim, 'sensibilidades em mais de uma página');
   assert.strictEqual(L.pagIni, o.paginas, 'a página de sensibilidades é a última');
   assert.deepStrictEqual(L.quadrantes, ['Yield líquido on cost do fundo', 'Custo por m² do investidor do fundo (R$/m²)',
-    'Cap rate bruto do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo', 'Venda no caso-base']);
+    'Cap rate bruto do investidor do fundo', 'TIR real do investidor no fundo', 'MOIC do investidor no fundo', 'Venda no caso-base']);
   assert.ok(L.colunas[0] === L.colunas[2] && L.colunas[1] === L.colunas[3] && L.colunas[0] < L.colunas[1], 'duas colunas: ' + L.colunas);
 });
 
@@ -263,10 +246,10 @@ t('bloco_inteiro — título, tabela e legenda de cada bloco na mesma página', 
   });
 });
 
-t('sem_espaco_no_kpi — o indicador de espaço para fee fica só na tela', function () {
+t('sem_espaco_no_kpi — quatro indicadores em toda visão, nenhum de espaço para fee', function () {
   Object.keys(HASHES).forEach(function (k) {
     var ks = g(k).modelo.kpis;
-    assert.strictEqual(ks.length, 5, k + ': ' + ks.length + ' indicadores');
+    assert.strictEqual(ks.length, 4, k + ': ' + ks.length + ' indicadores');
     assert.ok(!ks.some(function (x) { return /espaço para fee/i.test(x.rotulo) || /espaço/i.test(x.detalhe); }), k + ': espaço para fee nos indicadores');
   });
 });
@@ -303,7 +286,7 @@ t('comparativo — três matrizes da diferença SPE − FII, sem cor de meta', f
   var ss = g('comp32').modelo.sensibilidades.filter(function (s) { return !s.pendente; });
   assert.deepStrictEqual(ss.map(function (s) { return s.estudo; }), ['yield', 'm2', 'cap']);
   ss.forEach(function (s) {
-    assert.ok(s.dif && !s.cor && /SPE − FII/.test(s.titulo), s.estudo + ': ' + s.titulo);
+    assert.ok(s.dif && /SPE − FII/.test(s.titulo), s.estudo + ': ' + s.titulo);
     assert.ok(!s.tabela.linhas.some(function (l) { return l.marcas.some(function (mc) { return /\b(ok|mid)\b/.test(mc); }); }), s.estudo + ': cor de meta');
   });
 });
